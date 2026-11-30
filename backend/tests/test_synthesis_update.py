@@ -1286,8 +1286,9 @@ def _deprecate_capture(vault_dir: Path, capture: EntryRecord) -> None:
     Path(capture.file_path).unlink()
 
 
-def _flag(vault_dir: Path, entry_id: int) -> bool:
+def _flag(vault_dir: Path, entry_id: int | None) -> bool:
     """Read the derived ``deprecated`` flag (S2 pinned column) via SQL."""
+    assert entry_id is not None
     index = _open_index(vault_dir)
     try:
         row = index._conn.execute(
@@ -1357,6 +1358,143 @@ def test_update_deprecated_synthesis_is_rejected_vault_unchanged(
     assert "deprecated" in captured.err
     assert captured.out == ""
     _assert_vault_unchanged(vault_dir, before)
+
+
+# ---------------------------------------------------------------------------
+# synthesis-review-followups T1 (S1): --update must also reject a deprecated
+# synthesis whose frontmatter is unreadable/unparseable
+# ---------------------------------------------------------------------------
+#
+# S1 of odd/tasks/synthesis-review-followups.md: the S5 rejection guard
+# reads ``data is not None and data.get("status") == "deprecated"``, so
+# when the page's frontmatter cannot be parsed to a mapping (invalid
+# YAML, or the block absent entirely) ``data is None`` and the guard is
+# skipped: pre-fix ``--update`` regenerates in place, rewriting canonical
+# frontmatter (without ``status``) and implicitly lifting the
+# deprecation — exactly what S5 forbids. The ratified fix treats
+# ``data is None`` as an unverifiable deprecation state and rejects it
+# (exit 1, error on stderr naming the illegible page), leaving page
+# bytes and the derived flag untouched.
+#
+# Demonstrated-red note: at HEAD the guard skips on ``data is None``, so
+# each test below fails on its exit-code assertion with the CLI
+# returning 0 and the page rewritten — that rewrite IS the observed
+# defect (S1). Deprecation states are built through the real T1
+# mechanism (``_deprecate_capture``), never hand-marked frontmatter; the
+# corruption itself is the out-of-app edit (hand-written bytes, beyond
+# what ``_rewrite_frontmatter`` can express). The two variants pin the
+# distinct parse-failure modes of ``_synthesis_frontmatter_data``:
+# invalid YAML (``yaml.YAMLError`` raised) and no FM_BLOCK match.
+
+
+def _run_update_on_corrupted_synthesis(
+    vault_dir: Path,
+    capsys: pytest.CaptureFixture[str],
+    corrupted: bytes,
+) -> tuple[int, str, str, EntryRecord]:
+    """Shared setup for the S1 unverifiable-frontmatter rejections: build a
+    deprecated synthesis through the real mechanism, corrupt its page to
+    ``corrupted`` bytes, run a fully valid ``--update`` invocation (a
+    still-alive capture is cited, so the unverifiable frontmatter is the
+    ONLY possible rejection reason), and return the exit code, captured
+    out/err, and the synthesis record."""
+    index = _open_index(vault_dir)
+    try:
+        capture = _capture(vault_dir, index, "Captura depurada", "Cuerpo íntegro.")
+        live = _capture(vault_dir, index, "Captura viva", "Cuerpo vivo íntegro.")
+    finally:
+        index.close()
+    assert capture.id is not None
+    assert live.id is not None
+    _synthesize_via_cli(
+        vault_dir, "Síntesis corrupta", "Cuerpo de la síntesis.", [capture.id]
+    )
+    _drain(capsys)
+    synth = _sole_synthesis(vault_dir)
+    assert synth.id is not None
+    _deprecate_capture(vault_dir, capture)
+    # Precondition: deprecated flag-side (the page side is what the
+    # corruption below makes unverifiable).
+    assert _flag(vault_dir, synth.id) is True
+
+    page = Path(synth.file_path)
+    page.write_bytes(corrupted)
+
+    code = run(
+        [
+            "synthesize",
+            "--update",
+            str(synth.id),
+            "--body",
+            "Cuerpo que no debe escribirse.",
+            "--source",
+            str(live.id),
+            "--by",
+            "bot/y",
+        ],
+        vault_path=vault_dir,
+    )
+    captured = capsys.readouterr()
+    return code, captured.out, captured.err, synth
+
+
+def test_update_rejects_deprecated_with_unparseable_frontmatter(
+    vault_dir: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """S1: ``--update`` on a deprecated synthesis whose frontmatter block
+    holds invalid YAML is rejected (exit 1) instead of regenerating the
+    page in place: the corrupted bytes stay on disk and the derived
+    ``deprecated`` flag stays 1."""
+    # Hand-written malformed frontmatter: an unterminated flow sequence
+    # makes ``yaml.safe_load`` raise (YAMLError), so the parse helper
+    # yields None and the pre-fix guard is skipped.
+    corrupted = "---\n: [unclosed\n---\n\nCuerpo de la síntesis.\n".encode()
+    code, out, err, synth = _run_update_on_corrupted_synthesis(
+        vault_dir, capsys, corrupted
+    )
+
+    assert code == 1
+    # The error names the rejected ref and the unverifiable state, on
+    # stderr only. The reason-wording disjunction mirrors the task pin:
+    # the message must name the unreadable/unverifiable frontmatter (or
+    # the deprecation state it guards), not the exact phrase.
+    assert str(synth.id) in err
+    assert (
+        "frontmatter" in err.lower()
+        or "unreadable" in err.lower()
+        or "deprecated" in err
+    ), err
+    assert out == ""
+    # The page is untouched: corrupted bytes in, corrupted bytes out.
+    assert Path(synth.file_path).read_bytes() == corrupted
+    # The derived flag is untouched: no implicit lift of the deprecation.
+    assert _flag(vault_dir, synth.id) is True
+
+
+def test_update_rejects_deprecated_with_absent_frontmatter(
+    vault_dir: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """S1: ``--update`` on a deprecated synthesis whose page carries no
+    frontmatter block at all (distinct failure mode: FM_BLOCK does not
+    match, vs. invalid YAML raising) is rejected (exit 1); the page
+    bytes and the derived ``deprecated`` flag stay untouched."""
+    # Hand-written body-only bytes: no ``---`` delimiters, so FM_BLOCK
+    # does not match and the parse helper yields None.
+    corrupted = "Cuerpo de la síntesis.\n".encode()
+    code, out, err, synth = _run_update_on_corrupted_synthesis(
+        vault_dir, capsys, corrupted
+    )
+
+    assert code == 1
+    assert str(synth.id) in err
+    assert (
+        "frontmatter" in err.lower()
+        or "unreadable" in err.lower()
+        or "deprecated" in err
+    ), err
+    assert out == ""
+    assert Path(synth.file_path).read_bytes() == corrupted
+    assert _flag(vault_dir, synth.id) is True
 
 
 # ---------------------------------------------------------------------------

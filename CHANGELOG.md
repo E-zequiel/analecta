@@ -87,6 +87,16 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   launch; reading states, the Unread/Read labels, and all behavior are unchanged. The rename
   keeps `status` free for the Open Knowledge Format vocabulary (draft/stable/deprecated).
 
+### Fixed
+
+- A deprecated synthesis whose page frontmatter became unreadable or unparseable outside
+  the app could be implicitly un-deprecated: the flag re-derivation cleared the deprecated
+  flag on the next launch, and `synthesize --update` then rebuilt the page without the
+  deprecation mark. Both paths are now conservative: unparseable frontmatter can neither
+  confirm nor deny deprecation (the flag is left as-is), and `synthesize --update` refuses
+  to regenerate a synthesis whose deprecation state cannot be confirmed. Repairing the
+  page (or `synthesize --revive`) still works as before.
+
 ## [0.6.1] - 2026-10-27
 
 ### Security

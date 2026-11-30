@@ -40,6 +40,7 @@ test_synthesis_freshness.py documents for its import-error red. The S15
 pins are green at HEAD by design: they pin unchanged behavior.
 """
 
+import asyncio
 import json
 import os
 from collections.abc import AsyncGenerator
@@ -419,6 +420,53 @@ def test_reconcile_derives_flag_for_any_page_marked_deprecated(
 
     index.reconcile_stale_entries()
     assert _flag(index, capture.id) is True
+
+
+@pytest.mark.asyncio
+async def test_reconcile_leaves_flag_untouched_when_frontmatter_unparseable(
+    index: VaultIndex,
+    tmp_vault: Path,
+    client: httpx2.AsyncClient,
+) -> None:
+    """S2 (conservative, amended): frontmatter that cannot be parsed can
+    neither confirm nor deny deprecation — after the real deprecation, a
+    synthesis page hand-corrupted to unparseable YAML outside the app
+    keeps the derived flag at 1 on the next reconcile pass (no UPDATE
+    fires), the same conservative treatment the caller already applies
+    to unreadable pages. Parseable pages keep the exact derivation, so
+    the key-removed and crash-window pins above stay authoritative; FTS
+    still re-derives for the unparseable page."""
+    capture = _capture(index, tmp_vault, "Captura ilegible", "Cuerpo íntegro.")
+    _synthesize_via_cli(
+        tmp_vault, "Síntesis ilegible", "Cuerpo de la síntesis.", [capture.id]
+    )
+    synth = _synthesis_by_title(index, "Síntesis ilegible")
+
+    response = await client.delete(f"/api/v1/entries/{capture.id}")
+    assert response.status_code == 204
+    assert _flag(index, synth.id) is True
+
+    # Hand-written malformed frontmatter: an unterminated flow sequence
+    # makes ``yaml.safe_load`` raise (YAMLError), beyond what
+    # ``_rewrite_frontmatter`` can express.
+    corrupted = "---\n: [unclosed\n---\n\nCuerpo único irrepetible.\n"
+    page = Path(synth.file_path)
+    await asyncio.to_thread(page.write_text, corrupted, encoding="utf-8")
+    _bump_mtime(page)
+
+    index.reconcile_stale_entries()
+
+    # The page is untouched, and the derived flag is STILL 1: an
+    # unparseable frontmatter never clears a real deprecation.
+    assert await asyncio.to_thread(page.read_text, encoding="utf-8") == corrupted
+    assert _flag(index, synth.id) is True
+    # The rest of the derivation pass still ran for this entry: the FTS
+    # row was rebuilt from the corrupted (unparseable) page body.
+    rows = index._conn.execute(
+        "SELECT rowid FROM entries_fts WHERE entries_fts MATCH 'irrepetible'"
+    ).fetchall()
+    assert synth.id is not None
+    assert any(r["rowid"] == synth.id for r in rows)
 
 
 # ---------------------------------------------------------------------------
