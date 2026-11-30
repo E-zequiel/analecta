@@ -1420,12 +1420,15 @@ class VaultIndex:
         Each reconciled entry's ``deprecated`` flag is also re-derived
         from the page frontmatter (``status: deprecated``), the same
         mtime-gated derived-state pattern as backlink_refs/FTS. The
-        derivation is general: ANY entry whose page carries the key
-        derives flag 1; a page whose key is removed or changed re-derives
-        to 0. Reconcile derives from frontmatter only — it never infers
-        the deprecation from anything else (S17): a page left unmarked by
-        a failed deprecation rewrite stays unmarked, and a flag written
-        without its page mark is cleared.
+        derivation is general: ANY entry whose parseable page frontmatter
+        carries the key derives flag 1; a parseable page whose key is
+        removed or changed re-derives to 0; a page whose frontmatter
+        cannot be parsed can neither confirm nor deny the deprecation,
+        so its flag is left untouched (the same conservative treatment
+        unreadable pages receive). Reconcile derives from frontmatter
+        only — it never infers the deprecation from anything else (S17):
+        a page left unmarked by a failed deprecation rewrite stays
+        unmarked, and a flag written without its page mark is cleared.
 
         Args:
             force: Reindex every entry regardless of its recorded mtime.
@@ -1472,12 +1475,17 @@ class VaultIndex:
         """Re-derive the ``deprecated`` flag from a page's frontmatter (S2).
 
         Truth of deprecation lives in the page: any entry whose
-        frontmatter carries ``status: deprecated`` derives flag 1, and
-        anything else — the key absent, present with another value, or
-        the whole frontmatter unparseable — derives 0 (a page whose key
-        was hand-removed outside the app un-deprecates the flag). General
-        by design, not gated on ``source_type='synthesis'``: the key is
-        the OKF vocabulary entry, not a synthesis-only marker.
+        parseable frontmatter carries ``status: deprecated`` derives
+        flag 1, and a parseable frontmatter whose key is absent or
+        present with another value derives 0 (a page whose key was
+        hand-removed outside the app un-deprecates the flag).
+        Frontmatter that cannot be parsed — no frontmatter block,
+        invalid YAML, or a parsed non-mapping — can neither confirm nor
+        deny the deprecation, so the flag is left untouched (no UPDATE
+        fires), the same conservative treatment the caller already
+        applies to unreadable pages. General by design, not gated on
+        ``source_type='synthesis'``: the key is the OKF vocabulary
+        entry, not a synthesis-only marker.
 
         This is also the S17 crash-window contract: reconcile derives
         from frontmatter only and never infers the deprecation after the
@@ -1492,15 +1500,16 @@ class VaultIndex:
             entry_id: Row id whose flag to re-derive.
             markdown: Current full page text (already read by the caller).
         """
-        is_deprecated = False
         m = FM_BLOCK.match(markdown)
-        if m:
-            try:
-                data: object = yaml.safe_load(m.group(2))
-            except yaml.YAMLError:
-                data = None
-            if isinstance(data, dict):
-                is_deprecated = data.get("status") == "deprecated"
+        if not m:
+            return
+        try:
+            data: object = yaml.safe_load(m.group(2))
+        except yaml.YAMLError:
+            return
+        if not isinstance(data, dict):
+            return
+        is_deprecated = data.get("status") == "deprecated"
         self._conn.execute(
             "UPDATE entries SET deprecated = ? WHERE id = ?",
             (1 if is_deprecated else 0, entry_id),

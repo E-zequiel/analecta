@@ -345,9 +345,15 @@ def _run_synthesis_update(
     Returns:
         0 on success, 1 when the ref is unknown, is not a synthesis, is
         deprecated (S5 — a deprecated synthesis is not regenerable; only
-        ``--revive`` lifts the state), a source ref is unknown, or a
-        source ref resolves to a synthesis; 3 when the vault lock is
-        held. Usage errors are rejected by the caller.
+        ``--revive`` lifts the state), its page frontmatter is unreadable
+        or unparseable while the derived SQL ``deprecated`` flag is 1
+        (S5 — the deprecation state cannot be confirmed from the page,
+        and regenerating would rewrite canonical frontmatter and
+        implicitly lift the deprecation; with the flag at 0 the
+        synthesis is not deprecated and the canonical rebuild proceeds,
+        S21), a source ref is unknown, or a source ref resolves to a
+        synthesis; 3 when the vault lock is held. Usage errors are
+        rejected by the caller.
     """
     from analecta.session_security import VaultLock
     from analecta.storage.index import VaultIndex
@@ -376,7 +382,35 @@ def _run_synthesis_update(
             # masked by a source-ref error. The page frontmatter is the
             # truth of deprecation (S2); the derived flag only mirrors it.
             data = _synthesis_frontmatter_data(record)
-            if data is not None and data.get("status") == "deprecated":
+            if data is None:
+                # S5: an unverifiable deprecation state is rejected only
+                # when the derived SQL flag is 1 — regenerating would
+                # rewrite canonical frontmatter (without ``status``) and
+                # implicitly lift a real deprecation. With the flag at 0
+                # the synthesis is not deprecated, so the canonical
+                # rebuild proceeds (S21 self-repair). No write happens
+                # before a rejection: the page bytes and the derived
+                # flag are left exactly as they are.
+                conn = getattr(index, "_conn", None)
+                row = (
+                    conn.execute(
+                        "SELECT deprecated FROM entries WHERE id = ?",
+                        (record.id,),
+                    ).fetchone()
+                    if conn is not None
+                    else None
+                )
+                if row is not None and row["deprecated"]:
+                    print(
+                        f"error: synthesis page frontmatter is unreadable:"
+                        f" {update_ref} ({record.title}) — the deprecation"
+                        f" state cannot be confirmed; repair the page (a"
+                        f" deprecated synthesis is only lifted with"
+                        f" --revive)",
+                        file=sys.stderr,
+                    )
+                    return 1
+            elif data.get("status") == "deprecated":
                 print(
                     f"error: synthesis is deprecated: {update_ref}"
                     f" ({record.title}) — revive it first with --revive",
