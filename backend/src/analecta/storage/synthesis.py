@@ -10,7 +10,6 @@ four capture origins are untouched).
 
 from __future__ import annotations
 
-import os
 import re
 from datetime import UTC, datetime
 from pathlib import Path
@@ -18,8 +17,9 @@ from typing import TYPE_CHECKING
 
 import yaml
 
-from analecta.markdown.frontmatter import FM_BLOCK, body_sha16
+from analecta.markdown.frontmatter import FM_BLOCK, body_sha16, parse_frontmatter
 from analecta.storage.index import EntryRecord
+from analecta.storage.page_io import publish_page_atomic
 from analecta.storage.vault import VaultManager
 
 if TYPE_CHECKING:
@@ -190,13 +190,7 @@ def update_synthesis_entry(
     markdown = f"{frontmatter}\n{body}\n"
     # Publish the complete new page through a sibling temp file + atomic
     # rename; a crash mid-write never leaves a truncated page behind.
-    tmp_path = page_path.with_name(f".{page_path.name}.{os.getpid()}.tmp")
-    try:
-        tmp_path.write_text(markdown, encoding="utf-8")
-        os.replace(tmp_path, page_path)
-    except OSError:
-        tmp_path.unlink(missing_ok=True)
-        raise
+    publish_page_atomic(page_path, markdown)
     assert record.id is not None
     index.clear_summary_and_reindex(record.id, record.title, markdown)
 
@@ -242,6 +236,8 @@ def _capture_basis(entry: EntryRecord) -> str:
 def _page_frontmatter(record: EntryRecord) -> dict[str, object] | None:
     """Parse a page's frontmatter dict, ``None`` if unparseable or not a dict.
 
+    The file read stays local; the frontmatter parse itself is the shared
+    public parser :func:`analecta.markdown.frontmatter.parse_frontmatter`.
     Deliberately does not inspect ``type``: callers decide whether the
     page qualifies (e.g. :func:`_synthesis_frontmatter` keeps returning
     ``None`` for non-synthesis pages), while the update path takes the
@@ -252,16 +248,7 @@ def _page_frontmatter(record: EntryRecord) -> dict[str, object] | None:
         text = Path(record.file_path).read_text(encoding="utf-8")
     except OSError, UnicodeDecodeError:
         return None
-    m = FM_BLOCK.match(text)
-    if not m:
-        return None
-    try:
-        data: object = yaml.safe_load(m.group(2))
-    except yaml.YAMLError:
-        return None
-    if not isinstance(data, dict):
-        return None
-    return data
+    return parse_frontmatter(text)
 
 
 def _synthesis_frontmatter(record: EntryRecord) -> dict[str, object] | None:
@@ -561,10 +548,4 @@ def _deprecate_synthesis_page(record: EntryRecord) -> None:
     markdown = f"{frontmatter}{text[m.end() :]}"
     # Publish the complete new page through a sibling temp file + atomic
     # rename; a crash mid-write never leaves a truncated page behind.
-    tmp_path = page_path.with_name(f".{page_path.name}.{os.getpid()}.tmp")
-    try:
-        tmp_path.write_text(markdown, encoding="utf-8")
-        os.replace(tmp_path, page_path)
-    except OSError:
-        tmp_path.unlink(missing_ok=True)
-        raise
+    publish_page_atomic(page_path, markdown)

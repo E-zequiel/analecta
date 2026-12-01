@@ -16,7 +16,6 @@ Output: human text by default, ``--json`` for bots.
 from __future__ import annotations
 
 import json
-import os
 import sys
 import urllib.error
 import urllib.request
@@ -28,6 +27,7 @@ import yaml
 from analecta.config import load_config
 from analecta.extraction import extract
 from analecta.manifest import write_vault_manifest
+from analecta.markdown.frontmatter import parse_frontmatter
 
 if TYPE_CHECKING:
     from analecta.storage.index import EntryRecord
@@ -178,26 +178,15 @@ def _reject_conflicting_flags(flag: str, conflicting: list[str]) -> None:
 def _synthesis_frontmatter_data(record: Any) -> dict[str, object] | None:
     """Parse a page's frontmatter dict, ``None`` if unreadable or not one.
 
-    Mirrors the storage-side frontmatter parse (kept local: the storage
-    helper is private to its module); callers decide whether the parsed
-    shape qualifies.
+    The file read stays local; the frontmatter parse itself is the shared
+    public parser :func:`analecta.markdown.frontmatter.parse_frontmatter`.
+    Callers decide whether the parsed shape qualifies.
     """
-    from analecta.markdown.frontmatter import FM_BLOCK
-
     try:
         text = Path(record.file_path).read_text(encoding="utf-8")
     except OSError, UnicodeDecodeError:
         return None
-    m = FM_BLOCK.match(text)
-    if not m:
-        return None
-    try:
-        data: object = yaml.safe_load(m.group(2))
-    except yaml.YAMLError:
-        return None
-    if not isinstance(data, dict):
-        return None
-    return data
+    return parse_frontmatter(text)
 
 
 def _stale_synthesis_paths(records: list[Any]) -> set[str]:
@@ -244,8 +233,6 @@ def _deprecated_synthesis_paths(index: Any) -> set[str]:
             " WHERE source_type = 'synthesis' AND deprecated = 1"
         ).fetchall()
         return {_page_path(row["file_path"]) for row in rows}
-    from analecta.markdown.frontmatter import FM_BLOCK
-
     deprecated: set[str] = set()
     for r in index.list_entries():
         if getattr(r, "source_type", None) != "synthesis" or not r.file_path:
@@ -254,14 +241,8 @@ def _deprecated_synthesis_paths(index: Any) -> set[str]:
             text = Path(r.file_path).read_text(encoding="utf-8")
         except OSError, UnicodeDecodeError:
             continue
-        m = FM_BLOCK.match(text)
-        if not m:
-            continue
-        try:
-            data: object = yaml.safe_load(m.group(2))
-        except yaml.YAMLError:
-            continue
-        if isinstance(data, dict) and data.get("status") == "deprecated":
+        data = parse_frontmatter(text)
+        if data is not None and data.get("status") == "deprecated":
             deprecated.add(_page_path(r.file_path))
     return deprecated
 
@@ -476,6 +457,7 @@ def _revive_synthesis_page(record: EntryRecord, data: dict[str, object]) -> None
         OSError: If the temp-file write or the atomic rename fails.
     """
     from analecta.markdown.frontmatter import FM_BLOCK
+    from analecta.storage.page_io import publish_page_atomic
 
     page_path = Path(record.file_path)
     text = page_path.read_text(encoding="utf-8")
@@ -487,13 +469,7 @@ def _revive_synthesis_page(record: EntryRecord, data: dict[str, object]) -> None
     markdown = f"{frontmatter}{text[m.end() :]}"
     # Publish the complete new page through a sibling temp file + atomic
     # rename; a crash mid-write never leaves a truncated page behind.
-    tmp_path = page_path.with_name(f".{page_path.name}.{os.getpid()}.tmp")
-    try:
-        tmp_path.write_text(markdown, encoding="utf-8")
-        os.replace(tmp_path, page_path)
-    except OSError:
-        tmp_path.unlink(missing_ok=True)
-        raise
+    publish_page_atomic(page_path, markdown)
 
 
 def _run_synthesis_revive(vp: Path, *, revive_ref: str) -> int:

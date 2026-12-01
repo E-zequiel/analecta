@@ -21,6 +21,30 @@ def generator_actor() -> str:
 FM_BLOCK = re.compile(r"^(---\n)([\s\S]*?)(\n---\n)", re.MULTILINE)
 
 
+def parse_frontmatter(text: str) -> dict[str, object] | None:
+    """Parse the YAML frontmatter of *text* into a dict.
+
+    Args:
+        text: Raw Markdown text with (or without) a frontmatter block.
+
+    Returns:
+        The frontmatter mapping, or ``None`` when there is no
+        ``FM_BLOCK`` match, the YAML does not parse, or the parsed
+        document is not a dict. Callers decide whether the parsed shape
+        qualifies (e.g. type or ``status`` inspection).
+    """
+    m = FM_BLOCK.match(text)
+    if not m:
+        return None
+    try:
+        data: object = yaml.safe_load(m.group(2))
+    except yaml.YAMLError:
+        return None
+    if not isinstance(data, dict):
+        return None
+    return data
+
+
 def update_linked(
     markdown: str, *, add: str | None = None, remove: str | None = None
 ) -> str:

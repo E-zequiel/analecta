@@ -12,12 +12,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-import yaml
-
 from analecta.extraction import extract
 from analecta.extraction.assets import AssetDownloader
 from analecta.markdown.converter import MarkdownConverter
-from analecta.markdown.frontmatter import FM_BLOCK
+from analecta.markdown.frontmatter import parse_frontmatter
 from analecta.storage.index import EntryRecord
 
 if TYPE_CHECKING:
@@ -95,24 +93,14 @@ async def extract_to_vault(
 def _page_frontmatter(record: EntryRecord) -> dict[str, object] | None:
     """Parse a page's frontmatter dict, ``None`` if unreadable or not one.
 
-    Local mirror of the storage-side frontmatter parse (kept local: the
-    storage helpers are private to their module, the same precedent as
-    the CLI's ``_synthesis_frontmatter_data``).
+    The file read stays local; the frontmatter parse itself is the shared
+    public parser :func:`analecta.markdown.frontmatter.parse_frontmatter`.
     """
     try:
         text = Path(record.file_path).read_text(encoding="utf-8")
     except OSError, UnicodeDecodeError:
         return None
-    m = FM_BLOCK.match(text)
-    if not m:
-        return None
-    try:
-        data: object = yaml.safe_load(m.group(2))
-    except yaml.YAMLError:
-        return None
-    if not isinstance(data, dict):
-        return None
-    return data
+    return parse_frontmatter(text)
 
 
 def _cited_resources(data: dict[str, object]) -> list[str]:
