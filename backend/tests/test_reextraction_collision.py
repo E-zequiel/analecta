@@ -32,6 +32,14 @@ they pin pre-existing resolution mechanics (read-time title resolution
 in get_backlinks; path-based staleness) now documented through the
 re-extraction flow.
 
+The S5 read-boundedness pin lives here too (same module owns the scan):
+the standalone collision-warning scan must read only deprecated
+synthesis pages — a ``deprecated = 1`` SQL pre-filter before the page
+loop (the ``_deprecated_synthesis_paths`` precedent) — never fresh
+synthesis pages; attached mode keeps the full scan. At HEAD the scan
+reads every synthesis page, so that pin fails while the S9 pins above
+hold.
+
 CLI note: the ``extract`` subcommand resolves its vault through
 ``load_config()`` (the ``vault_path`` override does not apply to
 extract), so the tests inject the temp vault by patching
@@ -63,6 +71,7 @@ from analecta.cli import run
 from analecta.config import AppConfig
 from analecta.extraction.assets import AssetDownloader
 from analecta.extraction.core import ExtractedContent
+from analecta.extraction.pipeline import deprecation_collision_warnings
 from analecta.storage.index import EntryRecord, VaultIndex
 from analecta.storage.vault import VaultManager
 
@@ -500,3 +509,100 @@ async def test_same_title_reappearance_heals_wikilink_but_sources_stay_stale(
     # Nothing un-deprecated: the page mark and the flag are untouched.
     assert _frontmatter(Path(synth.file_path))["status"] == "deprecated"
     assert _flag(index, synth.id) is True
+
+
+# ---------------------------------------------------------------------------
+# S5: read-boundedness of the standalone deprecation scan
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_deprecation_scan_reads_only_deprecated_synthesis_pages(
+    tmp_vault: Path,
+    index: VaultIndex,
+    client: httpx2.AsyncClient,
+    mocker: MockerFixture,
+) -> None:
+    """S5: the standalone collision scan reads only deprecated synthesis
+    pages, never fresh ones — the ``deprecated = 1`` SQL pre-filter runs
+    before the page loop (the ``_deprecated_synthesis_paths`` pattern in
+    cli.py), so fresh (non-deprecated) syntheses are never read+YAML-
+    parsed on every successful extraction. Attached mode (no ``_conn``)
+    keeps the full scan — out of scope here.
+
+    The warning-content contract stays pinned by the S9 tests above;
+    this test pins the read bound only. Setup mirrors the S9 CLI test:
+    a base capture and three fresh syntheses citing it, a colliding
+    capture, and one synthesis citing the colliding filename; the real
+    deletion path deprecates exactly the citing synthesis. Reads are
+    counted by monkeypatching ``pathlib.Path.read_text`` (the mechanism
+    ``_page_frontmatter`` uses), recording only files under the vault's
+    ``pages/`` directory. At HEAD the scan reads every synthesis page,
+    so the fresh-page assertion fails; the warning assertion holds both
+    before and after the pre-filter.
+    """
+    url_a = "https://example.com/colision"
+    url_b = "https://example.com/base"
+
+    _patch_cli_extract(mocker, tmp_vault, "Artículo base", url_b)
+    assert await asyncio.to_thread(run, ["extract", url_b]) == 0
+    base = _capture_by_title(index, "Artículo base")
+    assert base.id is not None
+
+    fresh_titles = [
+        "Síntesis fresca uno",
+        "Síntesis fresca dos",
+        "Síntesis fresca tres",
+    ]
+    for i, title in enumerate(fresh_titles, start=1):
+        _synthesize(tmp_vault, title, f"Cuerpo fresco {i}.", [base.id])
+
+    _patch_cli_extract(mocker, tmp_vault, _COLLISION_TITLE, url_a)
+    assert await asyncio.to_thread(run, ["extract", url_a]) == 0
+    capture = _capture_by_title(index, _COLLISION_TITLE)
+    assert capture.id is not None
+    _synthesize(tmp_vault, _SYNTH_TITLE, "Cuerpo de la síntesis.", [capture.id])
+    synth = _synthesis_by_title(index, _SYNTH_TITLE)
+    assert synth.id is not None
+
+    # Real deletion path: deprecates exactly the citing synthesis; the
+    # fresh syntheses (citing the still-present base capture) stay fresh.
+    response = await client.delete(f"/api/v1/entries/{capture.id}")
+    assert response.status_code == 204
+    assert _flag(index, synth.id) is True
+    for title in fresh_titles:
+        assert _flag(index, _synthesis_by_title(index, title).id) is False
+
+    # Instrument the mechanism ``_page_frontmatter`` uses: count reads of
+    # files under the vault's pages directory only, delegating to the
+    # real implementation otherwise.
+    pages_root = VaultManager(tmp_vault).pages_path
+    real_read_text = Path.read_text
+    reads: list[Path] = []
+
+    def counting_read_text(self: Path, *args: Any, **kwargs: Any) -> str:
+        if pages_root in self.parents:
+            reads.append(self)
+        return real_read_text(self, *args, **kwargs)
+
+    mocker.patch.object(Path, "read_text", counting_read_text)
+
+    warnings = deprecation_collision_warnings(index, str(Path(capture.file_path)))
+
+    # (a) The deprecated synthesis's warning is returned exactly as today:
+    # one warning, naming the collision filename and the citing synthesis.
+    filename = Path(capture.file_path).name
+    assert len(warnings) == 1, warnings
+    assert filename in warnings[0]
+    assert _SYNTH_TITLE in warnings[0]
+
+    # (b) Read-boundedness: the deprecated synthesis's page was read; no
+    # fresh synthesis page was (at HEAD every synthesis page is read —
+    # the mechanism the SQL pre-filter replaces).
+    read_set = {await asyncio.to_thread(p.resolve) for p in reads}
+    assert await asyncio.to_thread(Path(synth.file_path).resolve) in read_set
+    fresh_pages: set[Path] = set()
+    for title in fresh_titles:
+        page = Path(_synthesis_by_title(index, title).file_path)
+        fresh_pages.add(await asyncio.to_thread(page.resolve))
+    assert read_set.isdisjoint(fresh_pages), sorted(read_set & fresh_pages)

@@ -10,7 +10,8 @@ import asyncio
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import TYPE_CHECKING
+from types import SimpleNamespace
+from typing import TYPE_CHECKING, Any
 
 from analecta.extraction import extract
 from analecta.extraction.assets import AssetDownloader
@@ -134,6 +135,12 @@ def deprecation_collision_warnings(index: VaultIndex, file_path: str) -> list[st
     person is warned. The re-extraction itself is a non-error condition:
     nothing is un-deprecated and no automatic revival happens.
 
+    The candidate set is bounded by index availability. Standalone mode
+    pre-filters by the derived SQL ``deprecated = 1`` column — only
+    deprecated syntheses can ever warn (S5), so fresh synthesis pages are
+    never read or parsed — while attached mode (no ``_conn`` reachable)
+    keeps the full ``list_entries`` scan.
+
     Args:
         index: Vault index singleton (single writer).
         file_path: Absolute path of the freshly written entry.
@@ -145,7 +152,21 @@ def deprecation_collision_warnings(index: VaultIndex, file_path: str) -> list[st
     """
     filename = Path(file_path).name
     warnings: list[str] = []
-    for record in index.list_entries(source_type="synthesis"):
+    # Standalone pre-filter (S5, the ``_deprecated_synthesis_paths``
+    # pattern): ``getattr`` keeps basedpyright clean — ``_conn`` exists
+    # only in standalone mode.
+    conn = getattr(index, "_conn", None)
+    if conn is not None:
+        records: list[Any] = [
+            SimpleNamespace(title=row["title"], file_path=row["file_path"])
+            for row in conn.execute(
+                "SELECT title, file_path FROM entries"
+                " WHERE source_type = 'synthesis' AND deprecated = 1"
+            ).fetchall()
+        ]
+    else:
+        records = list(index.list_entries(source_type="synthesis"))
+    for record in records:
         data = _page_frontmatter(record)
         # Frontmatter truth (S2): the derived ``deprecated`` flag mirrors
         # ``status: deprecated``; parsing the page keeps this independent
