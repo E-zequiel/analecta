@@ -98,8 +98,14 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   page (or `synthesize --revive`) still works as before.
 - An unexpected (non-OS) failure while publishing a synthesis page rewrite no longer
   leaves an orphaned dot-prefixed `.tmp` file next to the page; the temporary file is
-  cleaned up on any failure. The atomic publish and frontmatter parsing were also
-  consolidated into single shared helpers (internal refactor, no behavior change).
+  cleaned up on any failure. A failure of the cleanup itself (e.g. a `PermissionError`
+  removing the temporary file) no longer masks the original publish error. The atomic
+  publish and frontmatter parsing were also consolidated into single shared helpers
+  (internal refactor, no behavior change).
+- The `synthesize --update` rejection for a synthesis page whose deprecation state
+  cannot be confirmed now names the four possible frontmatter states (unreadable
+  file, missing block, invalid YAML, non-mapping document) instead of implying an
+  I/O failure.
 
 ## [0.6.1] - 2026-10-27
 
