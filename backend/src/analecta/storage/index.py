@@ -12,9 +12,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Concatenate
 
-import yaml
-
-from analecta.markdown.frontmatter import FM_BLOCK
+from analecta.markdown.frontmatter import parse_frontmatter
 from analecta.markdown.hashtags import title_to_hashtag_key
 
 _ALLOWED_SORT_COLS: frozenset[str] = frozenset({"title", "created_at"})
@@ -1500,14 +1498,12 @@ class VaultIndex:
             entry_id: Row id whose flag to re-derive.
             markdown: Current full page text (already read by the caller).
         """
-        m = FM_BLOCK.match(markdown)
-        if not m:
-            return
-        try:
-            data: object = yaml.safe_load(m.group(2))
-        except yaml.YAMLError:
-            return
-        if not isinstance(data, dict):
+        # R2-003: the shared public parser already carries exactly this
+        # conservative semantics — ``None`` for a missing frontmatter
+        # block, invalid YAML, or a non-mapping document — so the former
+        # inline ``FM_BLOCK`` + ``safe_load`` copy is gone.
+        data = parse_frontmatter(markdown)
+        if data is None:
             return
         is_deprecated = data.get("status") == "deprecated"
         self._conn.execute(

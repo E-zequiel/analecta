@@ -8,10 +8,10 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from types import SimpleNamespace
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from analecta.extraction import extract
 from analecta.extraction.assets import AssetDownloader
@@ -91,7 +91,23 @@ async def extract_to_vault(
     return result
 
 
-def _page_frontmatter(record: EntryRecord) -> dict[str, object] | None:
+@dataclass(frozen=True)
+class _DeprecatedSynthesis:
+    """SQL pre-filter record for the standalone deprecated-synthesis scan.
+
+    R2-002: a typed shape instead of the former ``SimpleNamespace`` so
+    attribute drift is caught by the static check. Attached mode feeds
+    full ``EntryRecord`` objects instead; the scan consumes only the
+    shared ``title``/``file_path`` attributes.
+    """
+
+    title: str
+    file_path: str
+
+
+def _page_frontmatter(
+    record: EntryRecord | _DeprecatedSynthesis,
+) -> dict[str, object] | None:
     """Parse a page's frontmatter dict, ``None`` if unreadable or not one.
 
     The file read stays local; the frontmatter parse itself is the shared
@@ -156,9 +172,10 @@ def deprecation_collision_warnings(index: VaultIndex, file_path: str) -> list[st
     # pattern): ``getattr`` keeps basedpyright clean — ``_conn`` exists
     # only in standalone mode.
     conn = getattr(index, "_conn", None)
+    records: list[_DeprecatedSynthesis | EntryRecord]
     if conn is not None:
-        records: list[Any] = [
-            SimpleNamespace(title=row["title"], file_path=row["file_path"])
+        records = [
+            _DeprecatedSynthesis(title=row["title"], file_path=row["file_path"])
             for row in conn.execute(
                 "SELECT title, file_path FROM entries"
                 " WHERE source_type = 'synthesis' AND deprecated = 1"
