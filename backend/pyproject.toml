@@ -32,7 +32,7 @@ constraint-dependencies = [
     # Floor, not a pin — ReDoS / DoS.
     "soupsieve>=2.9.2",
     # Floor, not a pin — Sanitizer bypass.
-    "lxml-html-clean>=0.4.5",
+    "lxml-html-clean>=0.4.7",
     # Floor, not a pin — DoS / SSRF.
     "anyio>=4.15.1",
     # Floor, not a pin — DoS / TLS bypass.
