@@ -382,12 +382,19 @@ def _run_synthesis_update(
                     else None
                 )
                 if row is not None and row["deprecated"]:
+                    # R2-004: a ``None`` parse covers four distinct
+                    # states — unreadable file, no frontmatter block,
+                    # invalid YAML, non-mapping document — so the
+                    # wording must not imply I/O failure alone.
                     print(
-                        f"error: synthesis page frontmatter is unreadable:"
-                        f" {update_ref} ({record.title}) — the deprecation"
-                        f" state cannot be confirmed; repair the page (a"
-                        f" deprecated synthesis is only lifted with"
-                        f" --revive)",
+                        f"error: synthesis page frontmatter cannot be"
+                        f" verified: {update_ref} ({record.title})"
+                        f" — the page may be unreadable, lack a"
+                        f" frontmatter block, hold invalid YAML, or"
+                        f" parse to a non-mapping document; the"
+                        f" deprecation state cannot be confirmed;"
+                        f" repair the page (a deprecated synthesis is"
+                        f" only lifted with --revive)",
                         file=sys.stderr,
                     )
                     return 1
