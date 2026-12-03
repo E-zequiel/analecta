@@ -213,6 +213,66 @@ async def test_revive_publish_cleans_tmp_on_non_oserror_exception(
 
 
 # ---------------------------------------------------------------------------
+# R3/R4-001: the cleanup unlink must never mask the original exception
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_revive_publish_preserves_original_exception_when_cleanup_unlink_fails(
+    index: VaultIndex,
+    tmp_vault: Path,
+    client: httpx2.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """R3/R4-001: when the atomic publish raises AND the cleanup
+    ``unlink`` itself fails, the ORIGINAL publish exception propagates
+    unchanged — the cleanup failure must not replace it.
+
+    The publish failure class is simulated at the rename step (the same
+    ``os.replace`` seam the S2 test uses, bound through the ``os``
+    module attribute); the cleanup failure is simulated by patching
+    ``Path.unlink`` to raise ``PermissionError`` for the dot-prefixed
+    ``.tmp`` sibling only. At HEAD the cleanup runs unprotected inside
+    the ``except BaseException`` block, so its ``PermissionError``
+    replaces the ``RuntimeError`` — this test is demonstrated-red on
+    that masking."""
+    synth, page, pre_bytes = await _deprecated_synthesis(
+        index, tmp_vault, client, title="Síntesis enmascarada"
+    )
+    pages_dir = page.parent
+    assert _leftover_dotfiles(pages_dir) == set()
+
+    real_replace = os.replace
+    real_unlink = Path.unlink
+
+    def _fake_replace(src: object, dst: object) -> None:
+        """Raise a non-OSError only for the tmp→page atomic rename."""
+        if Path(str(dst)).name == page.name:
+            raise RuntimeError("original publish failure")
+        return real_replace(src, dst)  # type: ignore[arg-type]
+
+    def _failing_unlink(self: Path, missing_ok: bool = False) -> None:
+        """Raise PermissionError only for the publish tmp sibling."""
+        if self.name.startswith(".") and self.name.endswith(".tmp"):
+            raise PermissionError("simulated cleanup unlink failure")
+        return real_unlink(self, missing_ok=missing_ok)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(os, "replace", _fake_replace)
+    monkeypatch.setattr(Path, "unlink", _failing_unlink)
+
+    # The caller must observe the ORIGINAL publish exception, not the
+    # cleanup's PermissionError.
+    with pytest.raises(RuntimeError, match="original publish failure"):
+        run(["synthesize", "--revive", str(synth.id)], vault_path=tmp_vault)
+
+    # No partial write: the page is byte-for-byte unchanged.
+    assert page.read_bytes() == pre_bytes
+    assert _frontmatter(page).get("status") == "deprecated"
+    # The revive never landed: the derived flag is still 1.
+    assert _flag(index, synth.id) is True
+
+
+# ---------------------------------------------------------------------------
 # Control: the existing OSError cleanup (must stay green through S2)
 # ---------------------------------------------------------------------------
 

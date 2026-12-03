@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import os
 from pathlib import Path
 
@@ -27,13 +28,23 @@ def publish_page_atomic(page_path: Path, markdown: str) -> None:
         markdown: Complete page markdown to publish.
 
     Raises:
-        OSError: If the temp-file write or the atomic rename fails.
-            Any sibling temp file is cleaned up first.
+        Whatever the publish raised, unchanged after the cleanup:
+        ``OSError`` when the temp-file write or the atomic rename
+        fails, but also any other failure raised mid-publish — a
+        ``UnicodeEncodeError`` from ``write_text`` with lone
+        surrogates, a ``RuntimeError`` from an injected seam, etc.
+        The sibling temp file is cleaned up first; a cleanup failure
+        (``PermissionError`` on the ``unlink``) is suppressed so it
+        never masks the original exception.
     """
     tmp_path = page_path.with_name(f".{page_path.name}.{os.getpid()}.tmp")
     try:
         tmp_path.write_text(markdown, encoding="utf-8")
         os.replace(tmp_path, page_path)
     except BaseException:
-        tmp_path.unlink(missing_ok=True)
+        # R3/R4-001: the cleanup must never mask the original publish
+        # exception. ``unlink`` is an OS call, so only ``OSError`` is
+        # plausible here — anything else escapes and stops the caller.
+        with contextlib.suppress(OSError):
+            tmp_path.unlink(missing_ok=True)
         raise
