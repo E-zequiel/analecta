@@ -19,5 +19,5 @@
     "socket": "1.16.0",
     "typescript-eslint": "8.74.0"
   },
-  "packageManager": "pnpm@12.20.0+sha512-bMx0mXzO9OZ5mXiOGNv7+lg+KoSWaGaNtHB7aoMGZi9HFW5lAjKphb0+wkz5NkwaoVTTflHteqxiwc0eOvyAww=="
+  "packageManager": "pnpm@12.24.0+sha512-X5D1CkiqQPAdxDvTrLUoki/YmdO5CQFf2yOvc7sxxXjynOspvppNbwFGrbNCBqrDMnlgQ8xQJLgV73YojLrHZw=="
 }

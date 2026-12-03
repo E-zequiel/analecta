@@ -44,7 +44,7 @@ allowBuilds:
 # resolved on install) — keep in sync with .mise.toml and package.json
 # `packageManager`.
 configDependencies:
-  pnpm: 12.20.0
+  pnpm: 12.24.0
 
 # Security pins — exact versions held by override, with a one-word security
 # reason each. No advisory ids, CVSS scores, dates, or per-bump narrative:
@@ -56,8 +56,15 @@ overrides:
   js-yaml: '4.3.2'
   # Request forging.
   form-data: '4.0.6'
-  # DoS.
-  tar: '7.5.21'
+  # DoS (CVE-2026-140240 — no 7.x fix exists; 8.0.2 is the only patched line).
+  # Invariant: tar 8 is promise-only (no Node streams, no sync option, Node >=22).
+  # Verified against the real consumers: app-builder-lib's awaited create() /
+  # extract({file,...}) and node-gyp's extract({file,...}) pass; node-gyp's
+  # first-time header download path (`pipeline(res.body, tar.extract(...))`)
+  # breaks on tar 8 — dormant for us: no native modules in deb/rpm/AppImage
+  # builds. node-gyp 13.1.0 still declares tar ^7.5.7. Re-run the smoke on any
+  # tar bump; revisit when node-gyp migrates off ^7.
+  tar: '8.0.2'
   # URL parsing bypass.
   fast-uri: '3.1.9'
   # Invariant comment: split per major line — do NOT collapse to one version:
@@ -92,6 +99,10 @@ overrides:
   # (node-gyp declares ^6.25.0; @electron/get declares ^8.12.1 — a future
   # unified bump to 8.x needs a node-gyp consumer smoke first, doc step 5).
   undici: '7.30.1'
+  # Command injection (Windows batch files). Scoped: socket pins it exact;
+  # 7.1.2 is the patched 7.x line (8.0.0 is ESM-only and breaks the
+  # electron-builder chain's default-callable consumers).
+  'socket@1.16.0>cross-spawn': '7.1.2'
   # Opportunistic bump inside @electron/rebuild's declared ^12.2.0.
   node-gyp: '12.4.0'
   # Socket obfuscated-code flag — false positive.
