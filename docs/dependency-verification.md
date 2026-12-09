@@ -451,6 +451,18 @@ A single global `undici: '7.28.0'` override would force node-gyp's `^6.x` consum
 to a major it never declared, risking a runtime breakage at build time. Document
 the two entries separately so a future reviewer doesn't "simplify" them into one.
 
+A scoped selector binds only to the parent versions its spec matches, and pnpm
+emits a **warning** — never an error — when a selector matches nothing: the
+override silently stops binding and the lockfile keeps whatever the consumer
+declares. An exact-version parent (`'socket@1.16.0>cross-spawn'`) therefore lapses
+on every parent bump, so prefer a range (`'socket@^1>cross-spawn'`) unless the
+branches genuinely differ per minor version, as the `plist` pair does. A range
+protects only its own major lane: a parent crossing a major boundary needs a
+conscious re-pin. `scripts/check_override_selectors.py`, run by `check.sh
+backend`, fails when a selector matches no installed parent; a deliberate forward
+pin for a parent version not installed yet is listed in that script's
+`FORWARD_PINS`.
+
 ### Comment convention for `overrides:`
 
 **Each override and floor carries its security reason inline, in the config, as a
@@ -462,9 +474,10 @@ with the pin it annotates — a bumped or dropped pin takes its comment with it.
 The only comments allowed beyond the reason are the **invariants** — constraints
 that editing this file alone, without reading anything else, could silently undo. The
 previous section's "don't simplify them into one" is exactly such an invariant, and
-so is its inverse. Three apply today: the per-major `brace-expansion` split and the
-two-branch `@xmldom/xmldom` split, neither of which may be collapsed; and the unified
-`undici` entry, which may not be re-split, despite `node-gyp` declaring `^6.25.0`.
+so is its inverse. Four apply today: the per-major `brace-expansion` split and the
+two-branch `@xmldom/xmldom` split, neither of which may be collapsed; the unified
+`undici` entry, which may not be re-split, despite `node-gyp` declaring `^6.25.0`;
+and the range-scoped `socket` parent, which must not go back to an exact version.
 Keep each to a line or two, stating the constraint and what breaks if it is violated.
 
 The same convention applies to `backend/pyproject.toml`'s `[tool.uv]

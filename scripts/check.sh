@@ -21,6 +21,9 @@ run_backend() {
 
   echo "==> pytest (unit)"
   mise exec -- uv run pytest -m "not integration"
+
+  echo "==> scoped override selectors"
+  mise exec -- uv run python ../scripts/check_override_selectors.py
 }
 
 run_frontend() {
