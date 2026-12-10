@@ -134,8 +134,50 @@ def test_comparator_spec_with_gt_separator_passes(gate: Any, tmp_path: Path) -> 
         (">=1", "2.0.0", True),
         ("~1.2", "1.2.9", True),
         ("~1.2", "1.3.0", False),
+        (">=1", "1.5.0", True),
+        ("<=1", "1.5.0", True),
+        ("<=1", "2.0.0", False),
+        (">1", "1.5.0", False),
+        (">1", "2.0.0", True),
+        ("=1", "1.5.0", True),
+        ("=1", "2.0.0", False),
+        ("<1", "1.5.0", False),
+        ("<1", "0.9.0", True),
+        (">1.2", "1.3.0", True),
+        (">1.2", "1.2.9", False),
+        (">=1.2", "1.2.9", True),
+        ("<=1.2", "1.2.9", True),
+        ("<=1.2", "1.3.0", False),
+        (">1.x.x", "1.9.9", False),
+        (">1.x.x", "2.0.0", True),
+        ("<=1.x.x", "1.9.9", True),
+        ("<=1.x.x", "2.0.0", False),
     ],
 )
 def test_spec_matching(gate: Any, spec: str, version: str, expected: bool) -> None:
     assert gate.satisfies(version, spec) is expected
 
+
+def test_overrides_block_keys_are_not_installed_versions(
+    gate: Any, tmp_path: Path
+) -> None:
+    """A versioned override key in the lockfile is not an installed package."""
+    (tmp_path / "pnpm-workspace.yaml").write_text(
+        "overrides:\n  'brace-expansion@1>child': '9.9.9'\n", encoding="utf-8"
+    )
+    lock_text = (
+        "lockfileVersion: '9.0'\n"
+        "\n"
+        "overrides:\n"
+        "  'brace-expansion@1': 1.1.21\n"
+        "\n"
+        "snapshots:\n"
+        "\n"
+        "  other@1.0.0: {}\n"
+    )
+    (tmp_path / "pnpm-lock.yaml").write_text(lock_text, encoding="utf-8")
+
+    # The positive half: package blocks are still collected, so an empty result
+    # cannot make the lapsed assertion below pass by accident.
+    assert gate.installed_versions(lock_text) == {"other": {"1.0.0"}}
+    assert gate.main(["--root", str(tmp_path)]) == 1
