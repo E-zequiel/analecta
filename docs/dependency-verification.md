@@ -474,11 +474,11 @@ with the pin it annotates — a bumped or dropped pin takes its comment with it.
 The only comments allowed beyond the reason are the **invariants** — constraints
 that editing this file alone, without reading anything else, could silently undo. The
 previous section's "don't simplify them into one" is exactly such an invariant, and
-so is its inverse. Four apply today: the per-major `brace-expansion` split and the
-two-branch `@xmldom/xmldom` split, neither of which may be collapsed; the unified
-`undici` entry, which may not be re-split, despite `node-gyp` declaring `^6.25.0`;
-and the range-scoped `socket` parent, which must not go back to an exact version.
-Keep each to a line or two, stating the constraint and what breaks if it is violated.
+so is its inverse. Keep each to a line or two, stating the constraint and what breaks
+if it is violated, and carry `# Invariant:` — `grep -n 'Invariant:'
+pnpm-workspace.yaml` is the canonical list. It is not enumerated here: a list in this
+file drifts silently every time a pin gains an invariant, so the config stays the sole
+record.
 
 The same convention applies to `backend/pyproject.toml`'s `[tool.uv]
 constraint-dependencies` floors: one line — "Floor, not a pin" plus the short
