@@ -67,7 +67,7 @@ overrides:
   tar: '8.0.2'
   # URL parsing bypass.
   fast-uri: '3.1.9'
-  # Invariant comment: split per major line — do NOT collapse to one version:
+  # Invariant: split per major line — do NOT collapse to one version:
   # 5.x is a named-export-only CJS build, while minimatch@3/5/9 call the old
   # default-callable export (verified empirically — real TypeErrors).
   'brace-expansion@1': '1.1.21'
@@ -89,7 +89,7 @@ overrides:
   # Cross-user cache disclosure.
   http-cache-semantics: '4.3.0'
   # SRI bypass, DoS.
-  # Deliberately unified into one entry — do NOT re-split per consumer
+  # Invariant: unified into one entry — do NOT re-split per consumer
   # (node-gyp declares ^6.25.0; @electron/get declares ^8.12.1 — a future
   # unified bump to 8.x needs a node-gyp consumer smoke first, doc step 5).
   undici: '7.30.1'
