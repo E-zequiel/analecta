@@ -88,6 +88,20 @@ def _version_triple(version: str) -> tuple[int, int, int]:
     return _floor(parts)
 
 
+def _ceil(parts: tuple[int | None, ...]) -> tuple[int, int, int]:
+    """Smallest triple above every version a (possibly partial) fragment matches."""
+    floor = _floor(parts)
+    wildcard = next((index for index, part in enumerate(parts) if part is None), None)
+    # `1.x.x` is a partial of three parts whose ceiling is still 2.0.0, so the
+    # bump belongs to the component right before the first wildcard.
+    bump = len(parts) - 1 if wildcard is None else max(wildcard - 1, 0)
+    bumped = [floor[0], floor[1], floor[2]]
+    bumped[bump] += 1
+    for index in range(bump + 1, 3):
+        bumped[index] = 0
+    return bumped[0], bumped[1], bumped[2]
+
+
 def _caret_ceiling(raw: str, floor: tuple[int, int, int]) -> tuple[int, int, int]:
     parts = _parts(raw)
     major = parts[0] if parts[0] is not None else 0
@@ -117,16 +131,27 @@ def compile_spec(spec: str) -> Callable[[str], bool]:
         return lambda version: _version_triple(version) >= (0, 0, 0)
     for operator in (">=", "<=", ">", "<", "="):
         if text.startswith(operator):
-            bound = _floor(_parts(text[len(operator) :]))
+            parts = _parts(text[len(operator) :])
+            floor = _floor(parts)
+            # A partial operand ("1", "1.2", "1.x") names a range, not a point:
+            # "<=1" must admit 1.5.0 and ">1" must reject it, per semver.
+            partial = len(parts) < 3 or any(part is None for part in parts)
+            ceiling = _ceil(parts)
             if operator == ">=":
-                return lambda version: _version_triple(version) >= bound
-            if operator == "<=":
-                return lambda version: _version_triple(version) <= bound
-            if operator == ">":
-                return lambda version: _version_triple(version) > bound
+                return lambda version: _version_triple(version) >= floor
             if operator == "<":
-                return lambda version: _version_triple(version) < bound
-            return lambda version: _version_triple(version) == bound
+                return lambda version: _version_triple(version) < floor
+            if operator == ">":
+                if partial:
+                    return lambda version: _version_triple(version) >= ceiling
+                return lambda version: _version_triple(version) > floor
+            if operator == "<=":
+                if partial:
+                    return lambda version: _version_triple(version) < ceiling
+                return lambda version: _version_triple(version) <= floor
+            if partial:
+                return lambda version: floor <= _version_triple(version) < ceiling
+            return lambda version: _version_triple(version) == floor
     if text.startswith("^"):
         caret_floor = _floor(_parts(text[1:]))
         caret_ceiling = _caret_ceiling(text[1:], caret_floor)
@@ -211,9 +236,21 @@ def parse_overrides(text: str) -> list[tuple[str, str]]:
 
 
 def installed_versions(lock_text: str) -> dict[str, set[str]]:
-    """Collect installed `name -> {versions}` from pnpm-lock.yaml entries."""
+    """Collect installed `name -> {versions}` from the lockfile's package blocks.
+
+    Only `packages:` and `snapshots:` describe installed versions. The
+    `overrides:` block also carries `name@spec` keys, and an override target is
+    not an installation: counting those would let a selector pass on a package
+    that is not installed at all.
+    """
     versions: dict[str, set[str]] = {}
+    in_package_block = False
     for line in lock_text.splitlines():
+        if line and not line[0].isspace():
+            in_package_block = line.rstrip() in {"packages:", "snapshots:"}
+            continue
+        if not in_package_block:
+            continue
         match = _ENTRY_RE.match(line)
         if match is None:
             continue
