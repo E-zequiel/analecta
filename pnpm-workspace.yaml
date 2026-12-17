@@ -111,3 +111,11 @@ overrides:
   'plist@3.1.0>@xmldom/xmldom': '0.8.15'
   'plist@3.1.1>@xmldom/xmldom': '0.9.12'
   'mathml-to-latex@1.8.0>@xmldom/xmldom': '0.9.12'
+  # DoS.
+  'semver@5': '5.7.3'
+  'semver@6': '6.3.2'
+  # DoS. Invariant: one patched 7.x line shared by ~7.7.3 consumers
+  # (app-builder-lib, electron-updater) and ^7.x consumers — do NOT collapse
+  # the 5/6 pins into 7: tiny-async-pool and @electron/get@3 rely on their own
+  # major's API.
+  'semver@7': '7.8.6'
