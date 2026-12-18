@@ -9,14 +9,14 @@
     "dist": "pnpm --filter frontend build && python scripts/build_sidecar.py && pnpm --filter analecta-electron run dist"
   },
   "devDependencies": {
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "defuddle": "0.19.13",
-    "eslint": "10.16.0",
-    "eslint-config-prettier": "10.1.9",
+    "eslint": "10.17.0",
+    "eslint-config-prettier": "10.2.0",
     "eslint-plugin-svelte": "3.24.1",
     "prettier": "3.8.3",
     "prettier-plugin-svelte": "4.1.1",
-    "socket": "1.20.0",
+    "socket": "1.23.0",
     "typescript-eslint": "8.75.0"
   },
   "packageManager": "pnpm@12.29.0+sha512-3q6a4pKKUXx0tiL0aCmoYSZcAk2KJvCQDVUaiU8CaVG4w6i/oJzM2hUtNUra4p/eozZn9nrWsZwHlFClI5oocQ=="
