@@ -44,7 +44,7 @@ allowBuilds:
 # resolved on install) — keep in sync with .mise.toml and package.json
 # `packageManager`.
 configDependencies:
-  pnpm: 12.29.0
+  pnpm: 12.30.1
 
 # Security pins — exact versions held by override, with a one-word security
 # reason each. No advisory ids, CVSS scores, dates, or per-bump narrative:
