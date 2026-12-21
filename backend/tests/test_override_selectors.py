@@ -77,7 +77,10 @@ def test_range_parent_selector_passes(gate: Any, tmp_path: Path, capsys: Any) ->
     assert captured.out.strip() != ""
 
 
-def test_allowlisted_forward_pin_passes(gate: Any, tmp_path: Path) -> None:
+def test_allowlisted_forward_pin_passes(
+    gate: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(gate, "FORWARD_PINS", frozenset({"plist@3.1.1>@xmldom/xmldom"}))
     root = _project(
         tmp_path,
         overrides=["'plist@3.1.1>@xmldom/xmldom': '0.9.12'"],
