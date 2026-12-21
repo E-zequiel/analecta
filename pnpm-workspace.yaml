@@ -105,11 +105,12 @@ overrides:
   '@emnapi/runtime': '1.11.2'
   # Infinite loop.
   nanoid: '3.3.18'
-  # Validation bypass / DoS. Invariant: two branches held apart on purpose —
-  # do NOT collapse to one version: plist@3.1.0 calls parseFromString() with
-  # no mimeType argument, which xmldom 0.9.x rejects with a TypeError.
-  'plist@3.1.0>@xmldom/xmldom': '0.8.15'
-  'plist@3.1.1>@xmldom/xmldom': '0.9.12'
+  # DoS. Invariant: plist 5 is ESM-only while its consumers here
+  # (app-builder-lib, @electron/osx-sign, @electron/universal) are CJS — it
+  # relies on Node >=22.12 require(esm) (toolchain pins Node 26). Do not drop
+  # the toolchain below that or pin plist back to a CJS 3.x line.
+  plist: '5.2.2'
+  # Validation bypass / DoS.
   'mathml-to-latex@1.8.0>@xmldom/xmldom': '0.9.12'
   # DoS.
   'semver@5': '5.7.3'

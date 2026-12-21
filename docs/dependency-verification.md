@@ -222,6 +222,8 @@ test of the first branch (same package versions, scratch directory) had already 
 the planning question — whether `0.8.15` still tolerates `plist@3.1.0`'s missing
 `mimeType` argument — but got mistaken for having verified the real change too, and
 the `0.9.x` branches had no smoke test at all until a later audit caught the gap.
+Since then `plist` moved to a single 5.x instance and those two overrides were
+dropped; the example still illustrates the multi-branch smoke rule.
 
 ## Worked example (npm / pnpm)
 
@@ -456,7 +458,7 @@ emits a **warning** — never an error — when a selector matches nothing: the
 override silently stops binding and the lockfile keeps whatever the consumer
 declares. An exact-version parent (`'socket@1.16.0>cross-spawn'`) therefore lapses
 on every parent bump, so prefer a range (`'socket@^1>cross-spawn'`) unless the
-branches genuinely differ per minor version, as the `plist` pair does. A range
+branches genuinely differ per minor version. A range
 protects only its own major lane: a parent crossing a major boundary needs a
 conscious re-pin. `scripts/check_override_selectors.py`, run by `check.sh
 backend`, fails when a selector matches no installed parent; a deliberate forward

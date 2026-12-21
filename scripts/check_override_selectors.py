@@ -28,7 +28,7 @@ from pathlib import Path
 # Selectors that intentionally match no installed parent: forward pins for a
 # parent version that has not been pulled in yet. Keep the reason next to the
 # entry, in the config, not here.
-FORWARD_PINS: frozenset[str] = frozenset({"plist@3.1.1>@xmldom/xmldom"})
+FORWARD_PINS: frozenset[str] = frozenset()
 
 _VERSION_COMPONENT = r"[0-9][0-9A-Za-z.+-]*"
 # Matches an installed entry key in pnpm-lock.yaml's packages/snapshots blocks,
