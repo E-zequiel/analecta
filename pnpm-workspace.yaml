@@ -83,7 +83,7 @@ overrides:
   # Path traversal.
   postcss: '8.5.23'
   # DoS.
-  postcss-selector-parser: '7.1.6'
+  postcss-selector-parser: '7.2.1'
   # Event-loop DoS.
   source-map-js: '1.2.2'
   # Cross-user cache disclosure.
