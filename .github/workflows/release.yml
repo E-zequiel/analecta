@@ -34,6 +34,10 @@ jobs:
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01  # v5.6.2
         with:
           minimum_release_age: 4d
+          # Release jobs stay uncached: restored cache entries can hold code
+          # that runs (plugins/tools/shims) and are not covered by the
+          # action's cache verification (v5.6.2 release notes).
+          cache: false
 
       - name: Install Python dependencies
         run: mise exec -- uv sync --frozen
