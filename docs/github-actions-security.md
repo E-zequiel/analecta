@@ -337,6 +337,16 @@ fresh versions and when verifying an existing lockfile on frozen installs, so CI
 installs now fail closed on non-compliant lockfiles. If the cooldown value ever changes,
 change `minimumReleaseAge` and the updater's default together — they are the same 4 days.
 
+**mise tool resolution (2026-12-24):** The same 4-day window is enforced for tools
+mise installs. `.mise.toml` sets `[settings] minimum_release_age = "4d"`, so `mise install`
+resolves `uv = "latest"` and the `python` patch only to releases published at least 4 days
+earlier, in CI and in every clone. Honored only for a trusted project config
+(`mise trust` locally; mise auto-trusts in CI when `CI=true`), and a trusted project
+setting overrides the global one. The mise binary itself is not governed by this setting
+— `jdx/mise-action` resolves it with its own `minimum_release_age` input. Python
+resolution through `uv lock` remains gated only by the updater's cooldown filter (no
+`exclude-newer`).
+
 **Transition records:** The deliberate change to this window's value
 is recorded in `docs/security-log.md` (2026-09-18, release-age window).
 

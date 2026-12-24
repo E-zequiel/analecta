@@ -140,6 +140,19 @@ advisories — are recorded here: this file is their record (CHANGELOG carries
 user-visible changes only, by policy; dependency updates are never registered in it).
 Newest first; each heading carries the change date and the release that shipped it.
 
+### 2026-12-24 — repo-level release-age gate for mise-managed tools (unreleased)
+
+- **What:** `.mise.toml` now sets `[settings] minimum_release_age = "4d"`, so `mise install`
+  resolves tools (`uv = "latest"`, the `python` patch) only to versions published at least
+  4 days earlier — in CI and in every clone — closing the gap where the 4-day window
+  covered npm and Dependabot but not mise tool resolution. Requires a trusted config
+  (`mise trust` locally; mise auto-trusts in CI when `CI=true`); a trusted project
+  setting overrides the global one. The mise binary itself is not affected (that is
+  `jdx/mise-action`'s own `minimum_release_age` input). Live policy: Control 7 in
+  `docs/github-actions-security.md` and `docs/dependency-verification.md`.
+- **Why:** the same deliberate 4-day supply-chain tradeoff as the rest of the policy,
+  now enforced at resolution instead of only by maintainer discretion.
+
 ### 2026-09-18 — release-age window (cooldown) reduced from 10 to 4 days (release 0.5.4)
 
 - **What:** the updater's minimum release age was reduced from 10 days to 4 days

@@ -88,6 +88,11 @@ mise exec -- pnpm view <pkg> time --json
 The publish timestamp for `<version>` appears under the version key as an ISO 8601 date
 string. The version must have been published at least 4 days before the install date.
 
+For mise-managed tools (`uv = "latest"`, the `python` patch) the repo enforces the same
+window at resolution: `.mise.toml` sets `[settings] minimum_release_age = "4d"`, so
+`mise install` never resolves a tool version younger than 4 days (requires a trusted
+config — `mise trust` locally, auto-trusted in CI when `CI=true`).
+
 If the package is one of a matched pair/family (e.g. a theme's light/dark siblings from
 the same publisher), pin both to the same exact version to avoid drift between them.
 
