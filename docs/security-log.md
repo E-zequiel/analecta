@@ -147,9 +147,10 @@ Newest first; each heading carries the change date and the release that shipped 
   4 days earlier — in CI and in every clone — closing the gap where the 4-day window
   covered npm and Dependabot but not mise tool resolution. Requires a trusted config
   (`mise trust` locally; mise auto-trusts in CI when `CI=true`); a trusted project
-  setting overrides the global one. The mise binary itself is not affected (that is
-  `jdx/mise-action`'s own `minimum_release_age` input). Live policy: Control 7 in
-  `docs/github-actions-security.md` and `docs/dependency-verification.md`.
+  setting overrides the global one. The mise binary is governed separately: all
+  `jdx/mise-action` usages set `minimum_release_age: 4d` (the action's own input). Live
+  policy: Control 7 in `docs/github-actions-security.md` and
+  `docs/dependency-verification.md`.
 - **Why:** the same deliberate 4-day supply-chain tradeoff as the rest of the policy,
   now enforced at resolution instead of only by maintainer discretion.
 
