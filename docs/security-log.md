@@ -140,7 +140,7 @@ advisories — are recorded here: this file is their record (CHANGELOG carries
 user-visible changes only, by policy; dependency updates are never registered in it).
 Newest first; each heading carries the change date and the release that shipped it.
 
-### 2026-12-24 — repo-level release-age gate for mise-managed tools (unreleased)
+### 2026-12-24 — mise release-age gates and uncached release job (unreleased)
 
 - **What:** `.mise.toml` now sets `[settings] minimum_release_age = "4d"`, so `mise install`
   resolves tools (`uv = "latest"`, the `python` patch) only to versions published at least
@@ -151,8 +151,12 @@ Newest first; each heading carries the change date and the release that shipped 
   `jdx/mise-action` usages set `minimum_release_age: 4d` (the action's own input). Live
   policy: Control 7 in `docs/github-actions-security.md` and
   `docs/dependency-verification.md`.
+- **What:** the release workflow runs `jdx/mise-action` with `cache: false`, so a
+  restored cache entry cannot run in the release job (per the action's v5.6.2 notes:
+  cache restoration verifies the mise binary but not code that runs from the cache).
 - **Why:** the same deliberate 4-day supply-chain tradeoff as the rest of the policy,
-  now enforced at resolution instead of only by maintainer discretion.
+  now enforced at resolution instead of only by maintainer discretion; and the release
+  job keeps no cache to restore from.
 
 ### 2026-09-18 — release-age window (cooldown) reduced from 10 to 4 days (release 0.5.4)
 
