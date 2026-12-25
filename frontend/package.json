@@ -35,7 +35,7 @@
     "@codemirror/view": "6.44.3",
     "@lucide/svelte": "1.94.0",
     "@shikijs/langs": "4.7.0",
-    "@shikijs/markdown-it": "4.6.1",
+    "@shikijs/markdown-it": "4.7.0",
     "@shikijs/themes": "4.7.0",
     "@types/d3-force": "3.0.10",
     "@uiw/codemirror-theme-tokyo-night": "4.25.15",
@@ -46,7 +46,7 @@
     "markdown-it": "15.2.0",
     "markdown-it-footnote": "4.1.0",
     "markdown-it-task-lists": "2.1.1",
-    "shiki": "4.6.1",
+    "shiki": "4.7.0",
     "sigma": "3.0.3"
   }
 }
