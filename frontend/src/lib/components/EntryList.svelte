@@ -90,8 +90,9 @@
 						<span
 							class="entry-source"
 							style:color={sourceColors[entry.source_type] ?? 'var(--fg-muted)'}
-							>{entry.source_type}</span
 						>
+							{entry.source_type}
+						</span>
 						<button
 							class="view-btn"
 							use:tooltip={'View graph'}
@@ -150,8 +151,9 @@
 						<span
 							class="entry-source"
 							style:color={sourceColors[entry.source_type] ?? 'var(--fg-muted)'}
-							>{entry.source_type}</span
 						>
+							{entry.source_type}
+						</span>
 					</div>
 				</button>
 			{/if}

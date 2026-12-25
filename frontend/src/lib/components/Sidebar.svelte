@@ -704,16 +704,18 @@
 					{#if mergingTag?.oldName === tag.name}
 						<div bind:this={mergeRowEl}>
 							<div class="tag-delete-row">
-								<span class="tag-delete-label"
-									>Merge <strong>{tag.name}</strong> into
-									<strong>{mergingTag.newName}</strong>?</span
-								>
+								<span class="tag-delete-label">
+									Merge <strong>{tag.name}</strong> into
+									<strong>{mergingTag.newName}</strong>?
+								</span>
 								<button
 									class="tag-action-btn tag-delete-confirm"
 									onclick={() => confirmMergeTag()}
 									use:tooltip={'Confirm merge'}
-									aria-label="Confirm merge">✓</button
+									aria-label="Confirm merge"
 								>
+									✓
+								</button>
 								<button
 									class="tag-action-btn"
 									onclick={() => {
@@ -721,8 +723,10 @@
 										mergeError = null;
 									}}
 									use:tooltip={'Cancel'}
-									aria-label="Cancel merge"><X size={13.25} /></button
+									aria-label="Cancel merge"
 								>
+									<X size={13.25} />
+								</button>
 							</div>
 							{#if mergeError}
 								<div class="tag-op-error"><TriangleAlert size={13.25} />{mergeError}</div>
@@ -743,16 +747,20 @@
 								class="tag-action-btn tag-delete-confirm"
 								onclick={() => deleteTag(tag.name)}
 								use:tooltip={'Confirm delete'}
-								aria-label="Confirm delete">✓</button
+								aria-label="Confirm delete"
 							>
+								✓
+							</button>
 							<button
 								class="tag-action-btn"
 								onclick={() => {
 									deletingTag = null;
 								}}
 								use:tooltip={'Cancel'}
-								aria-label="Cancel delete"><X size={13.25} /></button
+								aria-label="Cancel delete"
 							>
+								<X size={13.25} />
+							</button>
 						</div>
 					{:else if editingTag === tag.name}
 						<div class="tag-edit-row">
@@ -784,8 +792,10 @@
 									renameError = null;
 								}}
 								use:tooltip={'Cancel'}
-								aria-label="Cancel rename"><X size={13.25} /></button
+								aria-label="Cancel rename"
 							>
+								<X size={13.25} />
+							</button>
 						</div>
 						{#if renameError}
 							<div class="tag-op-error"><TriangleAlert size={13.25} />{renameError}</div>
@@ -812,14 +822,18 @@
 										renameError = null;
 									}}
 									use:tooltip={'Rename tag'}
-									aria-label="Rename tag"><Pencil size={13.25} /></button
+									aria-label="Rename tag"
 								>
+									<Pencil size={13.25} />
+								</button>
 								<button
 									class="tag-action-btn"
 									onclick={() => requestDeleteTag(tag.name)}
 									use:tooltip={'Delete tag'}
-									aria-label="Delete tag"><Trash2 size={13.25} /></button
+									aria-label="Delete tag"
 								>
+									<Trash2 size={13.25} />
+								</button>
 							</div>
 						</div>
 					{/if}
