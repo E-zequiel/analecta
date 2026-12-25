@@ -20,7 +20,7 @@ from __future__ import annotations
 import os
 from typing import Literal
 
-_FALLBACK_CHROME_MAJOR = "150"
+_FALLBACK_CHROME_MAJOR = "156"
 
 Purpose = Literal["document", "image", "api"]
 
