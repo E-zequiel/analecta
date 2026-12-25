@@ -352,9 +352,9 @@
 						bind:value={form.vault_path}
 						onblur={autoSaveVaultPath}
 					/>
-					<button onclick={browseVault} disabled={browsing}
-						>{browsing ? 'Opening…' : 'Browse…'}</button
-					>
+					<button onclick={browseVault} disabled={browsing}>
+						{browsing ? 'Opening…' : 'Browse…'}
+					</button>
 				</div>
 			</div>
 			<div class="field">
@@ -403,8 +403,10 @@
 							class="range-value"
 							style:font-size="{form.ui_font_size}px"
 							onclick={startEditUiFont}
-							use:tooltip={'Click to edit'}>{form.ui_font_size}px</button
+							use:tooltip={'Click to edit'}
 						>
+							{form.ui_font_size}px
+						</button>
 					{/if}
 				</div>
 			</div>
@@ -445,8 +447,10 @@
 							class="range-value"
 							style:font-size="{form.reading_font_size}px"
 							onclick={startEditReadingFont}
-							use:tooltip={'Click to edit'}>{form.reading_font_size}px</button
+							use:tooltip={'Click to edit'}
 						>
+							{form.reading_font_size}px
+						</button>
 					{/if}
 				</div>
 			</div>
@@ -488,9 +492,9 @@
 		<section>
 			<h2>Appearance</h2>
 			<div class="field toggle-field">
-				<label for="theme-toggle"
-					>Theme {#if themeSaved}<span class="saved-tag">✓</span>{/if}</label
-				>
+				<label for="theme-toggle">
+					Theme {#if themeSaved}<span class="saved-tag">✓</span>{/if}
+				</label>
 				<button
 					id="theme-toggle"
 					role="switch"

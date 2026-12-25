@@ -697,8 +697,10 @@
 								class="chip-remove"
 								onclick={() => removeTag(tag)}
 								use:tooltip={'Remove'}
-								aria-label="Remove">×</button
+								aria-label="Remove"
 							>
+								×
+							</button>
 						</span>
 					{/each}
 				</div>
@@ -740,8 +742,10 @@
 									e.preventDefault();
 									navigateSuggestion(-1, e.currentTarget);
 								} else if (e.key === 'Escape') viewerTagsOpen.set(false);
-							}}>{s}</button
+							}}
 						>
+							{s}
+						</button>
 					{/each}
 				</div>
 			{/if}
@@ -776,8 +780,10 @@
 								class="chip-remove"
 								onclick={() => disconnectEntry(linked)}
 								use:tooltip={'Remove'}
-								aria-label="Remove connection">×</button
+								aria-label="Remove connection"
 							>
+								×
+							</button>
 						</div>
 					{/each}
 				</div>
@@ -796,8 +802,10 @@
 							class="suggestion-item"
 							class:is-selected={i === connSelectedIndex}
 							onclick={() => connectEntry(result)}
-							onmouseenter={() => (connSelectedIndex = i)}>{result.title}</button
+							onmouseenter={() => (connSelectedIndex = i)}
 						>
+							{result.title}
+						</button>
 					{/each}
 				</div>
 			{/if}
