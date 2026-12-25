@@ -16,8 +16,8 @@
     "eslint-plugin-svelte": "3.24.1",
     "prettier": "3.8.3",
     "prettier-plugin-svelte": "4.1.1",
-    "socket": "1.23.0",
-    "typescript-eslint": "8.75.0"
+    "socket": "1.25.1",
+    "typescript-eslint": "8.76.0"
   },
   "packageManager": "pnpm@12.30.1+sha512-0JdxXTt7A5M0KP4GdNvOvY/rpz0IoF2eAoATiEa0rv7PVti/gJ/KDNfnNi8o4Wy1/dX82e/9W0QmnamJXUrHqQ=="
 }
