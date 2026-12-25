@@ -59,6 +59,13 @@ def test_chrome_major_falls_back_without_electron_parent(monkeypatch):
     assert headers["Sec-CH-UA"]
 
 
+def test_chrome_major_fallback_matches_shipped_runtime(monkeypatch):
+    monkeypatch.delenv("ANALECTA_CHROME_MAJOR", raising=False)
+    headers = build_headers("document")
+    assert "Chrome/156.0.0.0" in headers["User-Agent"]
+    assert 'v="156"' in headers["Sec-CH-UA"]
+
+
 def test_sec_ch_ua_matches_user_agent_major(monkeypatch):
     monkeypatch.setenv("ANALECTA_CHROME_MAJOR", "140")
     headers = build_headers("api")
