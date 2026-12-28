@@ -34,6 +34,7 @@
 		viewerActions,
 	} from '#lib/stores/toolbar';
 	import { tooltip } from '#lib/actions/tooltip';
+	import { fromAction } from 'svelte/attachments';
 
 	const entryId = $derived(parseInt(page.params['id'] as string));
 
@@ -696,7 +697,7 @@
 							<button
 								class="chip-remove"
 								onclick={() => removeTag(tag)}
-								use:tooltip={'Remove'}
+								{@attach fromAction(tooltip, () => 'Remove')}
 								aria-label="Remove"
 							>
 								×
@@ -779,7 +780,7 @@
 							<button
 								class="chip-remove"
 								onclick={() => disconnectEntry(linked)}
-								use:tooltip={'Remove'}
+								{@attach fromAction(tooltip, () => 'Remove')}
 								aria-label="Remove connection"
 							>
 								×
@@ -799,8 +800,7 @@
 				<div class="tag-suggestions" bind:this={connResultsEl}>
 					{#each connResults as result, i (result.id)}
 						<button
-							class="suggestion-item"
-							class:is-selected={i === connSelectedIndex}
+							class={['suggestion-item', i === connSelectedIndex && 'is-selected']}
 							onclick={() => connectEntry(result)}
 							onmouseenter={() => (connSelectedIndex = i)}
 						>

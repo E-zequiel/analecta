@@ -142,7 +142,7 @@
 	{/if}
 
 	{#if entry}
-		<div class="panes" class:split={showPreview}>
+		<div class={['panes', showPreview && 'split']}>
 			<div class="pane editor-pane">
 				<MarkdownEditor
 					value={content}

@@ -11,6 +11,7 @@
 	import { showContextMenu } from '#lib/stores/contextMenu';
 	import { openEntryTab } from '#lib/stores/tabs';
 	import { tooltip } from '#lib/actions/tooltip';
+	import { fromAction } from 'svelte/attachments';
 	import { graphAnimationEnabled } from '#lib/stores/ui';
 
 	type VaultNodeAttrs = {
@@ -698,7 +699,7 @@
 	});
 </script>
 
-<div class="vault-graph-wrap" class:fullscreen={expanded}>
+<div class={['vault-graph-wrap', expanded && 'fullscreen']}>
 	<div class="vault-graph-header">
 		<span class="graph-title">Vault Graph</span>
 		{#if !loading && !error && nodeCount > 0}
@@ -725,7 +726,7 @@
 						searchOpen = false;
 						searchQuery = '';
 					}}
-					use:tooltip={'Clear search'}
+					{@attach fromAction(tooltip, () => 'Clear search')}
 					aria-label="Clear search"
 				>
 					<X size={18} />
@@ -735,7 +736,7 @@
 				<button
 					class="graph-toggle"
 					onclick={() => (searchOpen = true)}
-					use:tooltip={'Hunt nodes'}
+					{@attach fromAction(tooltip, () => 'Hunt nodes')}
 					aria-label="Hunt nodes"
 				>
 					<BowArrow size={18} />
@@ -744,7 +745,7 @@
 			<button
 				class="graph-toggle"
 				onclick={resetLayout}
-				use:tooltip={'Reset layout'}
+				{@attach fromAction(tooltip, () => 'Reset layout')}
 				aria-label="Reset layout"
 			>
 				<Waypoints size={18} />
@@ -752,7 +753,7 @@
 			<button
 				class="graph-toggle"
 				onclick={() => sigmaInstance?.getCamera().animatedReset()}
-				use:tooltip={'Fit to viewport'}
+				{@attach fromAction(tooltip, () => 'Fit to viewport')}
 				aria-label="Fit to viewport"
 			>
 				<Focus size={18} />
@@ -760,7 +761,7 @@
 			<button
 				class="graph-toggle"
 				onclick={toggleLiveAnimation}
-				use:tooltip={isAnimating ? 'Pause animation' : 'Resume animation'}
+				{@attach fromAction(tooltip, () => (isAnimating ? 'Pause animation' : 'Resume animation'))}
 				aria-label={isAnimating ? 'Pause animation' : 'Resume animation'}
 			>
 				{#if isAnimating}
@@ -775,7 +776,7 @@
 		<button
 			class="graph-toggle"
 			onclick={() => (expanded = !expanded)}
-			use:tooltip={expanded ? 'Collapse' : 'Expand graph'}
+			{@attach fromAction(tooltip, () => (expanded ? 'Collapse' : 'Expand graph'))}
 			aria-label={expanded ? 'Collapse' : 'Expand graph'}
 		>
 			{#if expanded}

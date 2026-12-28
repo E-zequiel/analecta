@@ -12,6 +12,7 @@
 	import type { SimulationLinkDatum, SimulationNodeDatum } from 'd3-force';
 	import { entries as entriesApi, type GraphEdge, type GraphNode } from '#lib/api/client';
 	import { tooltip } from '#lib/actions/tooltip';
+	import { fromAction } from 'svelte/attachments';
 	import { showContextMenu } from '#lib/stores/contextMenu';
 	import { openEntryTab } from '#lib/stores/tabs';
 
@@ -267,16 +268,15 @@
 				<line class="edge" x1={ep.x1} y1={ep.y1} x2={ep.x2} y2={ep.y2} />
 			{/each}
 			{#each nodePositions as pos (pos.id)}
-				{@const node = nodeById.get(pos.id)}
+				{const node = $derived(nodeById.get(pos.id))}
 				{#if node}
-					{@const isFocus = pos.id === focusNodeId}
-					{@const r = isFocus ? 14 : node.kind === 'tag' ? 7 : 10}
+					{const isFocus = $derived(pos.id === focusNodeId)}
+					{const r = $derived(isFocus ? 14 : node.kind === 'tag' ? 7 : 10)}
 					<g
-						class="node-group"
-						class:clickable={!isFocus}
+						class={['node-group', !isFocus && 'clickable']}
 						role="button"
 						tabindex={0}
-						use:tooltip={node.label}
+						{@attach fromAction(tooltip, () => node.label)}
 						onpointerdown={(e) => handlePointerDown(e, node)}
 						onmousedown={(e) => handleMiddleClick(e, node)}
 						oncontextmenu={(e) => void handleContextMenu(e, node)}
@@ -288,7 +288,7 @@
 						}}
 					>
 						<circle class={nodeClass(node, isFocus)} cx={pos.x} cy={pos.y} {r} />
-						<text class="label" class:label-focus={isFocus} x={pos.x} y={pos.y + r + 13}>
+						<text class={['label', isFocus && 'label-focus']} x={pos.x} y={pos.y + r + 13}>
 							{truncate(node.label)}
 						</text>
 					</g>
