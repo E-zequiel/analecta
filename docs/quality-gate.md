@@ -302,3 +302,7 @@ type-checked rules require this tsconfig to be present and valid.
 
 The frontend TypeScript is type-checked by `svelte-check` (step 9), which
 internally runs `tsc` with the SvelteKit-generated `.svelte-kit/tsconfig.json`.
+With TypeScript 7, `.svelte` files are only part of the program when
+`frontend/tsconfig.json` carries a top-level `contentMappers` entry pointing at
+`@sveltejs/ts-content-mapper`; without it `svelte-check` errors out instead of
+checking them.
