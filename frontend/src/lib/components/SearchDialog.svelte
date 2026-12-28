@@ -111,8 +111,7 @@
 				{:else}
 					{#each results as entry, i (entry.id)}
 						<button
-							class="result-item"
-							class:is-selected={i === selectedIndex}
+							class={['result-item', i === selectedIndex && 'is-selected']}
 							onclick={() => open(entry)}
 							onmouseenter={() => (selectedIndex = i)}
 						>

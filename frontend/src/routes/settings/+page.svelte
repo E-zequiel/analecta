@@ -11,6 +11,7 @@
 	} from '#lib/platform';
 	import { config as configApi, system as systemApi } from '#lib/api/client';
 	import { applyFont } from '#lib/font';
+	import { fromAction } from 'svelte/attachments';
 	import { tooltip } from '#lib/actions/tooltip';
 	import { graphAnimationEnabled } from '#lib/stores/ui';
 
@@ -384,7 +385,7 @@
 					<span class="range-max">20</span>
 					{#if editingUiFont}
 						<input
-							use:focusOnMount
+							{@attach focusOnMount}
 							class="range-value-input"
 							type="number"
 							min="10"
@@ -403,7 +404,7 @@
 							class="range-value"
 							style:font-size="{form.ui_font_size}px"
 							onclick={startEditUiFont}
-							use:tooltip={'Click to edit'}
+							{@attach fromAction(tooltip, () => 'Click to edit')}
 						>
 							{form.ui_font_size}px
 						</button>
@@ -428,7 +429,7 @@
 					<span class="range-max">24</span>
 					{#if editingReadingFont}
 						<input
-							use:focusOnMount
+							{@attach focusOnMount}
 							class="range-value-input"
 							type="number"
 							min="12"
@@ -447,7 +448,7 @@
 							class="range-value"
 							style:font-size="{form.reading_font_size}px"
 							onclick={startEditReadingFont}
-							use:tooltip={'Click to edit'}
+							{@attach fromAction(tooltip, () => 'Click to edit')}
 						>
 							{form.reading_font_size}px
 						</button>
@@ -461,7 +462,10 @@
 			<div class="field toggle-field">
 				<label
 					for="rescan-vault"
-					use:tooltip={'Re-derive tags, links, and search content for any file edited outside Analecta'}
+					{@attach fromAction(
+						tooltip,
+						() => 'Re-derive tags, links, and search content for any file edited outside Analecta'
+					)}
 				>
 					Rescan vault
 				</label>
@@ -473,7 +477,11 @@
 			<div class="field toggle-field">
 				<label
 					for="localize-images"
-					use:tooltip={'Re-download or replace with a placeholder any remote images left over from a failed download in already-saved entries'}
+					{@attach fromAction(
+						tooltip,
+						() =>
+							'Re-download or replace with a placeholder any remote images left over from a failed download in already-saved entries'
+					)}
 				>
 					Localize remote images
 				</label>
@@ -499,8 +507,7 @@
 					id="theme-toggle"
 					role="switch"
 					aria-checked={form.theme === 'light'}
-					class="toggle"
-					class:on={form.theme === 'light'}
+					class={['toggle', form.theme === 'light' && 'on']}
 					onclick={toggleTheme}
 				>
 					{form.theme === 'light' ? 'Light' : 'Dark'}
@@ -513,9 +520,8 @@
 				<div class="accent-swatches">
 					{#each ACCENT_OPTIONS as opt (opt.id)}
 						<button
-							class="swatch swatch-{opt.id}"
-							class:active={form.accent_color === opt.id}
-							use:tooltip={opt.label}
+							class={['swatch', `swatch-${opt.id}`, form.accent_color === opt.id && 'active']}
+							{@attach fromAction(tooltip, () => opt.label)}
 							aria-label={opt.label}
 							onclick={() => selectAccent(opt.id)}
 						></button>
@@ -529,7 +535,11 @@
 			<div class="field toggle-field">
 				<label
 					for="graph-animation-toggle"
-					use:tooltip={'Automatically settle node positions with motion when the graph loads or when you drag a node. Off does not disable the pause/play button in Collecta — you can still start the animation manually from there.'}
+					{@attach fromAction(
+						tooltip,
+						() =>
+							'Automatically settle node positions with motion when the graph loads or when you drag a node. Off does not disable the pause/play button in Collecta — you can still start the animation manually from there.'
+					)}
 				>
 					Auto-animate on load / drag
 				</label>
@@ -537,8 +547,7 @@
 					id="graph-animation-toggle"
 					role="switch"
 					aria-checked={$graphAnimationEnabled}
-					class="toggle"
-					class:on={$graphAnimationEnabled}
+					class={['toggle', $graphAnimationEnabled && 'on']}
 					onclick={toggleGraphAnimation}
 				>
 					{$graphAnimationEnabled ? 'On' : 'Off'}
@@ -556,8 +565,7 @@
 					id="close-to-tray-toggle"
 					role="switch"
 					aria-checked={form.close_to_tray}
-					class="toggle"
-					class:on={form.close_to_tray}
+					class={['toggle', form.close_to_tray && 'on']}
 					onclick={toggleCloseToTray}
 				>
 					{form.close_to_tray ? 'On' : 'Off'}
@@ -574,7 +582,11 @@
 			<div class="field toggle-field">
 				<label
 					for="check-updates"
-					use:tooltip={'Checks for a newer published release now, in addition to the automatic check on startup'}
+					{@attach fromAction(
+						tooltip,
+						() =>
+							'Checks for a newer published release now, in addition to the automatic check on startup'
+					)}
 				>
 					Check for updates
 				</label>

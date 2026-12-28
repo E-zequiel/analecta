@@ -28,6 +28,7 @@
 	import LocalGraph from '#lib/components/LocalGraph.svelte';
 	import VaultGraph from '#lib/components/VaultGraph.svelte';
 	import { tooltip } from '#lib/actions/tooltip';
+	import { fromAction } from 'svelte/attachments';
 	import {
 		Eye,
 		EyeClosed,
@@ -552,8 +553,7 @@
 			<div class="collecta-grid">
 				{#each COLLECTA_GRID as card (card.id)}
 					<button
-						class="collecta-card"
-						class:active={collectaExpanded === card.id}
+						class={['collecta-card', collectaExpanded === card.id && 'active']}
 						onclick={() => expandCollectaSection(card.id)}
 					>
 						<span class="collecta-card-label">{card.label}</span>
@@ -578,7 +578,7 @@
 						<button
 							class="collecta-nav-btn"
 							onclick={() => navigateInSectionTab(collectaExpanded!)}
-							use:tooltip={'Open as tab'}
+							{@attach fromAction(tooltip, () => 'Open as tab')}
 						>
 							Open ↗
 						</button>
@@ -592,8 +592,7 @@
 							{:else}
 								{#each collectaTagGrid as tag (tag.name)}
 									<button
-										class="tag-chip"
-										class:active={collectaTagExpanded === tag.name}
+										class={['tag-chip', collectaTagExpanded === tag.name && 'active']}
 										onclick={() => expandCollectaTag(tag.name)}
 									>
 										<span class="tag-chip-name">#{tag.name}</span>
@@ -613,7 +612,10 @@
 										<span class="tag-entry-title">{entry.title}</span>
 										<div class="tag-entry-badges">
 											{#if entry.flags.includes('archive')}
-												<span class="entry-badge entry-badge-archive" use:tooltip={'Archived'}>
+												<span
+													class="entry-badge entry-badge-archive"
+													{@attach fromAction(tooltip, () => 'Archived')}
+												>
 													<Archive size={15} />
 												</span>
 											{/if}
@@ -668,7 +670,10 @@
 								<span class="tag-entry-title">{entry.title}</span>
 								<div class="tag-entry-badges">
 									{#if entry.flags.includes('archive')}
-										<span class="entry-badge entry-badge-archive" use:tooltip={'Archived'}>
+										<span
+											class="entry-badge entry-badge-archive"
+											{@attach fromAction(tooltip, () => 'Archived')}
+										>
 											<Archive size={15} />
 										</span>
 									{/if}
@@ -689,7 +694,7 @@
 							</div>
 							<button
 								class="view-btn"
-								use:tooltip={'View graph'}
+								{@attach fromAction(tooltip, () => 'View graph')}
 								onclick={(e) => {
 									e.stopPropagation();
 									selectDashboardEntry(entry.id);
@@ -714,7 +719,7 @@
 									class="tag-chip-edit"
 									type="text"
 									bind:value={editingTagValue}
-									use:focusAndSelect
+									{@attach focusAndSelect}
 									onkeydown={(e) => {
 										if (e.key === 'Enter') {
 											e.preventDefault();
@@ -728,8 +733,7 @@
 								/>
 							{:else}
 								<button
-									class="tag-chip"
-									class:active={expandedTag === tag.name}
+									class={['tag-chip', expandedTag === tag.name && 'active']}
 									onclick={() => toggleTagEntries(tag.name)}
 									oncontextmenu={(e) => {
 										e.preventDefault();
@@ -759,7 +763,7 @@
 						<button
 							class="graph-close-btn"
 							onclick={closeDashboardGraph}
-							use:tooltip={'Back to list'}
+							{@attach fromAction(tooltip, () => 'Back to list')}
 							aria-label="Back to list"
 						>
 							<ScrollText size={18} />
@@ -849,7 +853,7 @@
 						<button
 							class="graph-close-btn"
 							onclick={closeDashboardGraph}
-							use:tooltip={'Back to list'}
+							{@attach fromAction(tooltip, () => 'Back to list')}
 							aria-label="Back to list"
 						>
 							<ScrollText size={18} />

@@ -38,6 +38,7 @@
 		windowIsMaximized,
 		onWindowMaximized,
 	} from '#lib/platform';
+	import { fromAction } from 'svelte/attachments';
 	import { tooltip } from '#lib/actions/tooltip';
 	import {
 		sidebarCollapsed,
@@ -139,7 +140,7 @@
 		<button
 			class="sc-btn"
 			onclick={toggleSidebar}
-			use:tooltip={'Toggle sidebar'}
+			{@attach fromAction(tooltip, () => 'Toggle sidebar')}
 			aria-label="Toggle sidebar"
 		>
 			<ChevronsRightLeft size={18} />
@@ -148,7 +149,7 @@
 			<button
 				class="sc-btn"
 				onclick={collapseAll}
-				use:tooltip={'Collapse all sections'}
+				{@attach fromAction(tooltip, () => 'Collapse all sections')}
 				aria-label="Collapse all sections"
 			>
 				<ChevronsDownUp size={18} />
@@ -156,12 +157,17 @@
 			<button
 				class="sc-btn"
 				onclick={expandAll}
-				use:tooltip={'Expand all sections'}
+				{@attach fromAction(tooltip, () => 'Expand all sections')}
 				aria-label="Expand all sections"
 			>
 				<ChevronsUpDown size={18} />
 			</button>
-			<button class="sc-btn" onclick={openSearch} use:tooltip={'Search'} aria-label="Search">
+			<button
+				class="sc-btn"
+				onclick={openSearch}
+				{@attach fromAction(tooltip, () => 'Search')}
+				aria-label="Search"
+			>
 				<ScanSearch size={18} />
 			</button>
 		{/if}
@@ -175,7 +181,7 @@
 					<button
 						class="btn-icon"
 						onclick={() => $viewerActions!.goBack()}
-						use:tooltip={'Back'}
+						{@attach fromAction(tooltip, () => 'Back')}
 						aria-label="Back"
 					>
 						<CornerUpLeft size={18} />
@@ -183,7 +189,7 @@
 					<button
 						class="btn-icon"
 						onclick={() => $viewerActions!.goToEditor()}
-						use:tooltip={'Edit'}
+						{@attach fromAction(tooltip, () => 'Edit')}
 						aria-label="Edit"
 					>
 						<PenLine size={18} />
@@ -191,16 +197,15 @@
 					<button
 						class="btn-icon"
 						onclick={() => $viewerActions!.copyUrl()}
-						use:tooltip={'Copy Analecta deep link'}
+						{@attach fromAction(tooltip, () => 'Copy Analecta deep link')}
 						aria-label="Copy Analecta deep link"
 					>
 						<Link size={18} />
 					</button>
 					<button
-						class="btn-icon"
-						class:active={$viewerEntry.flags?.includes('archive')}
+						class={['btn-icon', $viewerEntry.flags?.includes('archive') && 'active']}
 						onclick={() => $viewerActions!.toggleFlag('archive')}
-						use:tooltip={'Archive'}
+						{@attach fromAction(tooltip, () => 'Archive')}
 						aria-label="Archive"
 					>
 						<Archive size={18} />
@@ -208,7 +213,7 @@
 					<button
 						class="btn-icon"
 						onclick={() => $viewerActions!.deleteEntry()}
-						use:tooltip={'Delete'}
+						{@attach fromAction(tooltip, () => 'Delete')}
 						aria-label="Delete"
 					>
 						<Shredder size={18} />
@@ -218,7 +223,7 @@
 					<button
 						class="btn-icon"
 						onclick={() => $viewerActions!.adjustFont(-1)}
-						use:tooltip={'Decrease font size'}
+						{@attach fromAction(tooltip, () => 'Decrease font size')}
 						aria-label="Decrease font size"
 					>
 						<AArrowDown size={18} />
@@ -227,7 +232,7 @@
 					<button
 						class="btn-icon"
 						onclick={() => $viewerActions!.adjustFont(1)}
-						use:tooltip={'Increase font size'}
+						{@attach fromAction(tooltip, () => 'Increase font size')}
 						aria-label="Increase font size"
 					>
 						<AArrowUp size={18} />
@@ -235,56 +240,50 @@
 				</div>
 				<div class="tb-group">
 					<button
-						class="btn-icon"
-						class:active={$viewerEntry.read_state === 'read'}
+						class={['btn-icon', $viewerEntry.read_state === 'read' && 'active']}
 						onclick={() => $viewerActions!.setStatus('read')}
-						use:tooltip={'Read'}
+						{@attach fromAction(tooltip, () => 'Read')}
 						aria-label="Read"
 					>
 						<Eye size={18} />
 					</button>
 					<button
-						class="btn-icon"
-						class:active={$viewerEntry.read_state === 'unread'}
+						class={['btn-icon', $viewerEntry.read_state === 'unread' && 'active']}
 						onclick={() => $viewerActions!.setStatus('unread')}
-						use:tooltip={'Unread'}
+						{@attach fromAction(tooltip, () => 'Unread')}
 						aria-label="Unread"
 					>
 						<EyeClosed size={18} />
 					</button>
 					<button
-						class="btn-icon"
-						class:active={$viewerEntry.flags?.includes('bookmark')}
+						class={['btn-icon', $viewerEntry.flags?.includes('bookmark') && 'active']}
 						onclick={() => $viewerActions!.toggleFlag('bookmark')}
-						use:tooltip={'Bookmark'}
+						{@attach fromAction(tooltip, () => 'Bookmark')}
 						aria-label="Bookmark"
 					>
 						<Bookmark size={18} />
 					</button>
 					<button
-						class="btn-icon"
-						class:active={$viewerEntry.flags?.includes('gem')}
+						class={['btn-icon', $viewerEntry.flags?.includes('gem') && 'active']}
 						onclick={() => $viewerActions!.toggleFlag('gem')}
-						use:tooltip={'Gem'}
+						{@attach fromAction(tooltip, () => 'Gem')}
 						aria-label="Gem"
 					>
 						<Gem size={18} />
 					</button>
 					<button
-						class="btn-icon"
-						class:active={$viewerTagsOpen}
+						class={['btn-icon', $viewerTagsOpen && 'active']}
 						data-tags-toggle
 						onclick={() => viewerTagsOpen.update((v) => !v)}
-						use:tooltip={'Tags'}
+						{@attach fromAction(tooltip, () => 'Tags')}
 						aria-label="Tags"
 					>
 						<BrainCircuit size={18} />
 					</button>
 					<button
-						class="btn-icon"
-						class:active={$viewerBacklinksOpen}
+						class={['btn-icon', $viewerBacklinksOpen && 'active']}
 						onclick={() => viewerBacklinksOpen.update((v) => !v)}
-						use:tooltip={'Connections'}
+						{@attach fromAction(tooltip, () => 'Connections')}
 						aria-label="Connections"
 					>
 						<Cable size={18} />
@@ -297,26 +296,26 @@
 			<button
 				class="btn-icon"
 				onclick={() => $editorActions!.goBack()}
-				use:tooltip={'Back'}
+				{@attach fromAction(tooltip, () => 'Back')}
 				aria-label="Back"
 			>
 				<CornerUpLeft size={18} />
 			</button>
 			<button
-				class="btn-icon"
-				class:active={$editorShowPreview}
+				class={['btn-icon', $editorShowPreview && 'active']}
 				onclick={() => $editorActions!.togglePreview()}
-				use:tooltip={'Preview'}
+				{@attach fromAction(tooltip, () => 'Preview')}
 				aria-label="Preview"
 			>
 				<BookOpenText size={18} />
 			</button>
 			<button
-				class="btn-icon"
-				class:active={$editorSaved}
+				class={['btn-icon', $editorSaved && 'active']}
 				onclick={() => $editorActions!.save()}
 				disabled={$editorSaving}
-				use:tooltip={$editorSaving ? 'Saving…' : $editorSaved ? 'Saved ✓' : 'Save'}
+				{@attach fromAction(tooltip, () =>
+					$editorSaving ? 'Saving…' : $editorSaved ? 'Saved ✓' : 'Save'
+				)}
 				aria-label={$editorSaving ? 'Saving…' : $editorSaved ? 'Saved ✓' : 'Save'}
 			>
 				<Save size={18} />
@@ -325,7 +324,7 @@
 				class="btn-icon"
 				onclick={() => $editorActions!.revert()}
 				disabled={!$editorIsDirty}
-				use:tooltip={'Revert'}
+				{@attach fromAction(tooltip, () => 'Revert')}
 				aria-label="Revert"
 			>
 				<RotateCcw size={18} />
@@ -350,10 +349,9 @@
 		style:width={$rightSidebarOpen ? `${$rightSidebarWidth}px` : undefined}
 	>
 		<button
-			class="wc-btn panel-toggle"
-			class:active={$rightSidebarOpen}
+			class={['wc-btn', 'panel-toggle', $rightSidebarOpen && 'active']}
 			onclick={toggleRightSidebar}
-			use:tooltip={'Toggle entry stack'}
+			{@attach fromAction(tooltip, () => 'Toggle entry stack')}
 			aria-label="Toggle entry stack"
 		>
 			<PanelRight size={18} />
@@ -364,7 +362,7 @@
 		<button
 			class="wc-btn"
 			onclick={() => windowMinimize().catch(() => {})}
-			use:tooltip={'Hide'}
+			{@attach fromAction(tooltip, () => 'Hide')}
 			aria-label="Hide"
 		>
 			<ChevronDown size={15} />
@@ -372,7 +370,7 @@
 		<button
 			class="wc-btn"
 			onclick={() => windowMaximize().catch(() => {})}
-			use:tooltip={maximized ? 'Minimize' : 'Maximize'}
+			{@attach fromAction(tooltip, () => (maximized ? 'Minimize' : 'Maximize'))}
 			aria-label={maximized ? 'Minimize' : 'Maximize'}
 		>
 			{#if maximized}
@@ -384,7 +382,7 @@
 		<button
 			class="wc-btn wc-close"
 			onclick={() => windowClose().catch(() => {})}
-			use:tooltip={'Close'}
+			{@attach fromAction(tooltip, () => 'Close')}
 			aria-label="Close"
 		>
 			<X size={15} />

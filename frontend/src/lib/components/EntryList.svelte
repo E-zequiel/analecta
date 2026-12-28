@@ -3,6 +3,7 @@
 	import { navigateInTab, openEntryTab } from '#lib/stores/tabs';
 	import { showContextMenu } from '#lib/stores/contextMenu';
 	import { tooltip } from '#lib/actions/tooltip';
+	import { fromAction } from 'svelte/attachments';
 	import { Eye, EyeClosed, Bookmark, Gem, ChartNetwork } from '@lucide/svelte';
 
 	const {
@@ -44,8 +45,7 @@
 		{#each entries as entry (entry.id)}
 			{#if onitemclick}
 				<div
-					class="entry-row selectable"
-					class:compact
+					class={['entry-row', 'selectable', compact && 'compact']}
 					role="button"
 					tabindex="0"
 					onclick={() => navigateInTab(entry.id, entry.title, entry.source_type)}
@@ -95,7 +95,7 @@
 						</span>
 						<button
 							class="view-btn"
-							use:tooltip={'View graph'}
+							{@attach fromAction(tooltip, () => 'View graph')}
 							onclick={(e) => {
 								e.stopPropagation();
 								onitemclick!(entry);
@@ -107,8 +107,7 @@
 				</div>
 			{:else}
 				<button
-					class="entry-row"
-					class:compact
+					class={['entry-row', compact && 'compact']}
 					onclick={() => navigateInTab(entry.id, entry.title, entry.source_type)}
 					onmousedown={(e) => {
 						if (e.button === 1) {

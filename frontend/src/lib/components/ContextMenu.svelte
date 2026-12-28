@@ -145,16 +145,14 @@
 		</button>
 		<div class="separator"></div>
 		<button
-			class="menu-item"
-			class:is-current={$contextMenu.entry?.read_state === 'read'}
+			class={['menu-item', $contextMenu.entry?.read_state === 'read' && 'is-current']}
 			onclick={() => setStatus('read')}
 			role="menuitem"
 		>
 			Read
 		</button>
 		<button
-			class="menu-item"
-			class:is-current={$contextMenu.entry?.read_state === 'unread'}
+			class={['menu-item', $contextMenu.entry?.read_state === 'unread' && 'is-current']}
 			onclick={() => setStatus('unread')}
 			role="menuitem"
 		>

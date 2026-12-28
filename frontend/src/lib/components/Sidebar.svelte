@@ -53,6 +53,7 @@
 	import { navigateInTab, navigateInSectionTab, openEntryTab } from '#lib/stores/tabs';
 	import { showContextMenu } from '#lib/stores/contextMenu';
 	import { entryAddedTick, entryChangedTick, lastChangedEntry } from '#lib/stores/sse';
+	import { fromAction } from 'svelte/attachments';
 	import { tooltip } from '#lib/actions/tooltip';
 	import { flash } from '#lib/actions/flash';
 
@@ -553,15 +554,16 @@
 </script>
 
 <aside
-	class="sidebar"
-	class:collapsed={$sidebarCollapsed}
+	class={['sidebar', $sidebarCollapsed && 'collapsed']}
 	style={$sidebarCollapsed ? '' : `width: ${$sidebarWidth}px`}
 >
 	{#if pasteStatus !== 'idle' && !$sidebarCollapsed}
 		<div
-			class="paste-feedback"
-			class:is-ok={pasteStatus === 'ok'}
-			class:is-err={pasteStatus === 'error'}
+			class={[
+				'paste-feedback',
+				pasteStatus === 'ok' && 'is-ok',
+				pasteStatus === 'error' && 'is-err',
+			]}
 		>
 			{pasteStatus === 'loading' ? 'Saving…' : pasteMessage}
 		</div>
@@ -571,13 +573,15 @@
 	{#if !$sidebarCollapsed}
 		<nav class="nav" transition:slide={{ duration: 180 }}>
 			{#each SECTIONS as section (section.id)}
-				{@const SectionIcon = section.icon}
-				{@const isEntrySection = entryMatchSections.has(section.id)}
-				<div class="section-row" class:entry-match={isEntrySection}>
+				{const SectionIcon = $derived(section.icon)}
+				{const isEntrySection = $derived(entryMatchSections.has(section.id))}
+				<div class={['section-row', isEntrySection && 'entry-match']}>
 					<button
 						class="chevron-btn"
 						onclick={() => toggleSection(section.id)}
-						use:tooltip={$expandedSections.has(section.id) ? 'Collapse' : 'Expand'}
+						{@attach fromAction(tooltip, () =>
+							$expandedSections.has(section.id) ? 'Collapse' : 'Expand'
+						)}
 						aria-label={$expandedSections.has(section.id) ? 'Collapse' : 'Expand'}
 					>
 						{#if $expandedSections.has(section.id)}
@@ -587,10 +591,9 @@
 						{/if}
 					</button>
 					<button
-						class="section-label"
-						class:active={$activeSection === section.id}
+						class={['section-label', $activeSection === section.id && 'active']}
 						onclick={() => selectSection(section.id)}
-						use:flash={isEntrySection ? dashboardEntry?.id : undefined}
+						{@attach fromAction(flash, () => (isEntrySection ? dashboardEntry?.id : undefined))}
 					>
 						<SectionIcon size={18} />
 						<span class="label-text">{section.label}</span>
@@ -603,11 +606,13 @@
 				{#if $expandedSections.has(section.id)}
 					<div class="section-entries" transition:fade={{ duration: 120 }}>
 						{#each sectionEntries.get(section.id) ?? [] as entry (entry.id)}
-							{@const isMatchEntry = dashboardEntry?.id === entry.id}
+							{const isMatchEntry = $derived(dashboardEntry?.id === entry.id)}
 							<button
-								class="entry-item"
-								class:active-entry={page.params['id'] === String(entry.id)}
-								class:entry-match-item={isMatchEntry}
+								class={[
+									'entry-item',
+									page.params['id'] === String(entry.id) && 'active-entry',
+									isMatchEntry && 'entry-match-item',
+								]}
 								onclick={() => openEntry(entry.id, entry.title)}
 								onmousedown={(e) => {
 									if (e.button === 1) {
@@ -616,8 +621,8 @@
 									}
 								}}
 								oncontextmenu={(e) => showContextMenu(e, entry)}
-								use:tooltip={entry.title}
-								use:flash={isMatchEntry ? dashboardEntry?.id : undefined}
+								{@attach fromAction(tooltip, () => entry.title)}
+								{@attach fromAction(flash, () => (isMatchEntry ? dashboardEntry?.id : undefined))}
 							>
 								<span class="entry-title-text">{entry.title}</span>
 								{#if isMatchEntry}
@@ -636,8 +641,7 @@
 		<div class="tags-section">
 			<div class="section-row">
 				<button
-					class="section-label"
-					class:active={$activeSection === 'tags'}
+					class={['section-label', $activeSection === 'tags' && 'active']}
 					onclick={() => {
 						if ($activeSection === 'tags' && $dashboardPreviewEntryId !== null) {
 							// Re-clicking the already-active TAGS dashboard exits its LocalGraph view.
@@ -662,7 +666,7 @@
 						if (newTagExpanded) newTagName = '';
 						createError = null;
 					}}
-					use:tooltip={'Create tag'}
+					{@attach fromAction(tooltip, () => 'Create tag')}
 					aria-label="Create tag"
 				>
 					<Plus size={15} />
@@ -711,7 +715,7 @@
 								<button
 									class="tag-action-btn tag-delete-confirm"
 									onclick={() => confirmMergeTag()}
-									use:tooltip={'Confirm merge'}
+									{@attach fromAction(tooltip, () => 'Confirm merge')}
 									aria-label="Confirm merge"
 								>
 									✓
@@ -722,7 +726,7 @@
 										mergingTag = null;
 										mergeError = null;
 									}}
-									use:tooltip={'Cancel'}
+									{@attach fromAction(tooltip, () => 'Cancel')}
 									aria-label="Cancel merge"
 								>
 									<X size={13.25} />
@@ -738,7 +742,11 @@
 							{#if deletingTagBodyCount > 0}
 								<span
 									class="tag-delete-body-count"
-									use:tooltip={`${deletingTagBodyCount} ${deletingTagBodyCount === 1 ? 'entry contains' : 'entries contain'} this as literal text in their body — it won't be removed, just converted to inline code`}
+									{@attach fromAction(
+										tooltip,
+										() =>
+											`${deletingTagBodyCount} ${deletingTagBodyCount === 1 ? 'entry contains' : 'entries contain'} this as literal text in their body — it won't be removed, just converted to inline code`
+									)}
 								>
 									<TriangleAlert size={13.25} />{deletingTagBodyCount}
 								</span>
@@ -746,7 +754,7 @@
 							<button
 								class="tag-action-btn tag-delete-confirm"
 								onclick={() => deleteTag(tag.name)}
-								use:tooltip={'Confirm delete'}
+								{@attach fromAction(tooltip, () => 'Confirm delete')}
 								aria-label="Confirm delete"
 							>
 								✓
@@ -756,7 +764,7 @@
 								onclick={() => {
 									deletingTag = null;
 								}}
-								use:tooltip={'Cancel'}
+								{@attach fromAction(tooltip, () => 'Cancel')}
 								aria-label="Cancel delete"
 							>
 								<X size={13.25} />
@@ -791,7 +799,7 @@
 									editingTag = null;
 									renameError = null;
 								}}
-								use:tooltip={'Cancel'}
+								{@attach fromAction(tooltip, () => 'Cancel')}
 								aria-label="Cancel rename"
 							>
 								<X size={13.25} />
@@ -803,12 +811,15 @@
 					{:else}
 						<div class="tag-item">
 							<button
-								class="tag-item-label"
-								class:active-entry={$selectedTag === tag.name}
-								class:entry-match-tag={activeDisplayEntry !== null &&
-									currentEntryTagSet.has(tag.name)}
+								class={[
+									'tag-item-label',
+									$selectedTag === tag.name && 'active-entry',
+									activeDisplayEntry !== null &&
+										currentEntryTagSet.has(tag.name) &&
+										'entry-match-tag',
+								]}
 								onclick={() => selectTag(tag.name)}
-								use:tooltip={tag.name}
+								{@attach fromAction(tooltip, () => tag.name)}
 							>
 								<span class="tag-name">{tag.name}</span>
 								<span class="tag-count">{tag.count}</span>
@@ -821,7 +832,7 @@
 										editTagValue = tag.name;
 										renameError = null;
 									}}
-									use:tooltip={'Rename tag'}
+									{@attach fromAction(tooltip, () => 'Rename tag')}
 									aria-label="Rename tag"
 								>
 									<Pencil size={13.25} />
@@ -829,7 +840,7 @@
 								<button
 									class="tag-action-btn"
 									onclick={() => requestDeleteTag(tag.name)}
-									use:tooltip={'Delete tag'}
+									{@attach fromAction(tooltip, () => 'Delete tag')}
 									aria-label="Delete tag"
 								>
 									<Trash2 size={13.25} />
@@ -889,7 +900,7 @@
 		<button
 			class="icon-btn"
 			onclick={() => navigateInSectionTab('collecta')}
-			use:tooltip={'Collecta'}
+			{@attach fromAction(tooltip, () => 'Collecta')}
 			aria-label="Collecta"
 		>
 			<Origami size={18} />
@@ -897,19 +908,22 @@
 		<button
 			class="icon-btn"
 			onclick={goLast}
-			use:tooltip={'Last viewed'}
+			{@attach fromAction(tooltip, () => 'Last viewed')}
 			aria-label="Last viewed"
 			disabled={$lastViewedId === null}
 		>
 			<BookOpenText size={18} />
 		</button>
 		<button
-			class="icon-btn paste-btn"
-			class:paste-ok={pasteStatus === 'ok'}
-			class:paste-err={pasteStatus === 'error'}
-			class:paste-loading={pasteStatus === 'loading'}
+			class={[
+				'icon-btn',
+				'paste-btn',
+				pasteStatus === 'ok' && 'paste-ok',
+				pasteStatus === 'error' && 'paste-err',
+				pasteStatus === 'loading' && 'paste-loading',
+			]}
 			onclick={pasteUrl}
-			use:tooltip={'Add URL from clipboard'}
+			{@attach fromAction(tooltip, () => 'Add URL from clipboard')}
 			aria-label="Add URL from clipboard"
 			disabled={pasteStatus === 'loading'}
 		>
@@ -917,10 +931,9 @@
 		</button>
 		<button
 			type="button"
-			class="icon-btn settings-btn"
-			class:active={isSettingsActive}
+			class={['icon-btn', 'settings-btn', isSettingsActive && 'active']}
 			onclick={handleSettingsClick}
-			use:tooltip={'Settings'}
+			{@attach fromAction(tooltip, () => 'Settings')}
 			aria-label="Settings"
 		>
 			<Settings size={18} />

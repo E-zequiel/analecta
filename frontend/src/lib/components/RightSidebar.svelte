@@ -10,6 +10,7 @@
 	import { selectedTag, sidebarTagPreview } from '#lib/stores/ui';
 	import { entryChangedTick } from '#lib/stores/sse';
 	import { showContextMenu } from '#lib/stores/contextMenu';
+	import { fromAction } from 'svelte/attachments';
 	import { tooltip } from '#lib/actions/tooltip';
 
 	export type StackEntry = {
@@ -179,10 +180,9 @@
 
 	<div class="stack-list">
 		{#each entries as entry (entry.id)}
-			{@const active = entry.id === activeId}
+			{const active = $derived(entry.id === activeId)}
 			<div
-				class="stack-item"
-				class:active
+				class={['stack-item', active && 'active']}
 				style:--src-color={sourceColor(entry.sourceType)}
 				onauxclick={(e) => {
 					if (e.button === 1) {
@@ -197,7 +197,7 @@
 				<button
 					class="stack-item-btn"
 					onclick={() => onselect?.(entry.id, entry.title)}
-					use:tooltip={entry.title}
+					{@attach fromAction(tooltip, () => entry.title)}
 				>
 					<span class="item-title">{entry.title}</span>
 					{#if entry.sourceType}
@@ -211,7 +211,7 @@
 						e.stopPropagation();
 						onclose?.(entry.id);
 					}}
-					use:tooltip={'Close'}
+					{@attach fromAction(tooltip, () => 'Close')}
 					aria-label="Close"
 				>
 					<X size={12} />
@@ -233,8 +233,9 @@
 					{#if activeTag && tagEntries.length > 0}
 						<span class="bl-count">{tagEntries.length}</span>
 					{:else if !activeTag && !connLoading}
-						{@const total =
-							hashtagGroups.reduce((s, g) => s + g.entries.length, 0) + directLinks.length}
+						{const total = $derived(
+							hashtagGroups.reduce((s, g) => s + g.entries.length, 0) + directLinks.length
+						)}
 						{#if total > 0}
 							<span class="bl-count">{total}</span>
 						{/if}
@@ -247,7 +248,7 @@
 							sidebarTagPreview.set(null);
 							selectedTag.set(null);
 						}}
-						use:tooltip={'Back to backlinks'}
+						{@attach fromAction(tooltip, () => 'Back to backlinks')}
 						aria-label="Back to backlinks"
 					>
 						<X size={13} />
@@ -265,7 +266,7 @@
 							<button
 								class="bl-item"
 								onclick={() => onbacklinksopen?.(entry.id, entry.title)}
-								use:tooltip={entry.title}
+								{@attach fromAction(tooltip, () => entry.title)}
 							>
 								<span class="bl-item-name">{entry.title}</span>
 							</button>
@@ -289,7 +290,7 @@
 									<button
 										class="bl-item"
 										onclick={() => onbacklinksopen?.(entry.id, entry.title)}
-										use:tooltip={entry.title}
+										{@attach fromAction(tooltip, () => entry.title)}
 									>
 										<span class="bl-item-name">{entry.title}</span>
 									</button>
@@ -306,15 +307,21 @@
 									<button
 										class="bl-item"
 										onclick={() => onbacklinksopen?.(item.id, item.name)}
-										use:tooltip={item.name}
+										{@attach fromAction(tooltip, () => item.name)}
 									>
 										<span class="bl-item-row">
 											{#if item.direction === 'in'}
-												<span class="bl-item-dir" use:tooltip={'Incoming link'}>
+												<span
+													class="bl-item-dir"
+													{@attach fromAction(tooltip, () => 'Incoming link')}
+												>
 													<ArrowDownLeft size={11} />
 												</span>
 											{:else}
-												<span class="bl-item-dir" use:tooltip={'Outgoing link'}>
+												<span
+													class="bl-item-dir"
+													{@attach fromAction(tooltip, () => 'Outgoing link')}
+												>
 													<ArrowUpRight size={11} />
 												</span>
 											{/if}

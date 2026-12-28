@@ -35,8 +35,7 @@
 <div class="sort-bar" role="group" aria-label="Sort order">
 	{#each OPTIONS as opt (`${opt.sortBy}-${opt.sortDir}`)}
 		<button
-			class="sort-btn"
-			class:active={sortBy === opt.sortBy && sortDir === opt.sortDir}
+			class={['sort-btn', sortBy === opt.sortBy && sortDir === opt.sortDir && 'active']}
 			title={opt.title}
 			onclick={() => onsort(opt.sortBy, opt.sortDir)}
 		>

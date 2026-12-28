@@ -314,7 +314,7 @@
 	{#if pendingUpdateVersion}
 		<UpdateBanner version={pendingUpdateVersion} />
 	{/if}
-	<div class="shell" class:resizing={isResizing}>
+	<div class={['shell', isResizing && 'resizing']}>
 		<TitleBar />
 		<div class="workspace">
 			<Sidebar />
