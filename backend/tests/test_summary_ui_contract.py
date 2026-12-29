@@ -53,8 +53,11 @@ def client(
     tmp_path: Path,
 ) -> Generator[tuple[TestClient, VaultIndex, VaultManager]]:
     app, index, vault = _make_app(tmp_path)
-    with TestClient(app) as c:
-        yield c, index, vault
+    try:
+        with TestClient(app) as c:
+            yield c, index, vault
+    finally:
+        index.close()
 
 
 def _add(
