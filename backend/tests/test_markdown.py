@@ -5,7 +5,11 @@ import yaml
 
 from analecta.extraction.core import ExtractedContent
 from analecta.markdown.converter import MarkdownConverter
-from analecta.markdown.frontmatter import build_frontmatter, update_linked
+from analecta.markdown.frontmatter import (
+    build_frontmatter,
+    set_summary_fields,
+    update_linked,
+)
 from analecta.markdown.hashtags import title_to_hashtag_key
 
 _CREATED_AT = "2024-01-15T10:00:00"
@@ -378,3 +382,82 @@ def test_update_linked_no_frontmatter_returns_unchanged():
 def test_update_linked_preserves_body():
     result = update_linked(_FM_BASE, add="Beta")
     assert result.endswith("\nBody.\n")
+
+
+# ---------------------------------------------------------------------------
+# S23 (T0): frontmatter rewrites merge — canonical YAML for the keys the
+# write emits, unchanged values carried through as-is.
+# ---------------------------------------------------------------------------
+
+
+def _fm_with_unknown_keys() -> str:
+    # Unknown keys whose canonical re-serialization would differ from the
+    # stored text (double-quoted numeric/boolean-looking scalars and a
+    # flow-style mapping).
+    return (
+        "---\n"
+        "title: T\n"
+        "read_state: unread\n"
+        'pin: "0.3"\n'
+        'flag: "yes"\n'
+        "point: {x: 1, y: 2}\n"
+        "---\n"
+        "\nBody.\n"
+    )
+
+
+def test_set_summary_fields_carries_unknown_keys_as_written():
+    out = set_summary_fields(_fm_with_unknown_keys(), "Resumen.", "ab" * 8)
+    fm = out.split("---\n", 2)[1]
+    data = yaml.safe_load(fm)
+    assert data["summary"] == "Resumen."
+    assert data["summary_basis"] == "ab" * 8
+    # Unchanged values carried through as-is, never re-serialized.
+    assert '\npin: "0.3"\n' in fm
+    assert '\nflag: "yes"\n' in fm
+    assert "\npoint: {x: 1, y: 2}\n" in fm
+    assert out.endswith("\n---\n\nBody.\n")
+
+
+def test_set_summary_fields_normalizes_custom_yaml_tags():
+    # S23: a rewrite carrying a custom YAML tag normalizes it — the tag is
+    # dropped and the summary is still written; the page is not left
+    # untouched as if its frontmatter were unparseable.
+    text = "---\ntitle: T\nextras: !weird hello\n---\n\nBody.\n"
+    out = set_summary_fields(text, "Resumen.", "ab" * 8)
+    assert out != text
+    fm = out.split("---\n", 2)[1]
+    assert "!weird" not in fm
+    data = yaml.safe_load(fm)
+    assert data["summary"] == "Resumen."
+    assert "extras" in data
+
+
+def test_update_linked_carries_unknown_keys_as_written():
+    md = (
+        "---\n"
+        "title: Alpha\n"
+        "url: https://example.com\n"
+        'pin: "0.3"\n'
+        "point: {x: 1, y: 2}\n"
+        "---\n"
+        "\nBody.\n"
+    )
+    result = update_linked(md, add="Beta")
+    fm = result.split("---\n", 2)[1]
+    data = yaml.safe_load(fm)
+    assert data["linked"] == ["Beta"]
+    assert '\npin: "0.3"\n' in fm
+    assert "\npoint: {x: 1, y: 2}\n" in fm
+    assert result.endswith("\n---\n\nBody.\n")
+
+
+def test_update_linked_normalizes_custom_yaml_tags():
+    md = "---\ntitle: Alpha\nextras: !weird hello\n---\n\nBody.\n"
+    result = update_linked(md, add="Beta")
+    assert result != md
+    fm = result.split("---\n", 2)[1]
+    assert "!weird" not in fm
+    data = yaml.safe_load(fm)
+    assert data["linked"] == ["Beta"]
+    assert "extras" in data

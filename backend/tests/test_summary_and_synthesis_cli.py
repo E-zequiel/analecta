@@ -410,3 +410,100 @@ def test_cli_synthesize_records_sources_basis_for_each_source(
         {"resource": f"/pages/{page_b.name}", "basis": _basis(page_b)},
         {"resource": f"/pages/{page_a.name}", "basis": _basis(page_a)},
     ]
+
+
+# ---------------------------------------------------------------------------
+# S23 (T0): the summary rewrite merges — canonical YAML for the keys the
+# write emits, unchanged values carried through as-is.
+# ---------------------------------------------------------------------------
+
+
+def _page_with_unknown_keys(vault: VaultManager, title: str, body: str) -> EntryRecord:
+    """Write a capture page carrying unknown frontmatter keys on disk.
+
+    The unknown keys are stored with formatting whose canonical
+    re-serialization would differ (double-quoted numeric/boolean-looking
+    scalars and a flow-style mapping), so any re-serialization of the
+    block is observable.
+    """
+    from datetime import UTC, datetime
+
+    dt = datetime.now(tz=UTC)
+    path = vault.page_path(title, dt)
+    path.write_text(
+        "---\n"
+        f"title: '{title}'\n"
+        f"url: https://example.com/{title.lower().replace(' ', '-')}\n"
+        "source_type: article\n"
+        'pin: "0.3"\n'
+        'flag: "yes"\n'
+        "point: {x: 1, y: 2}\n"
+        "---\n"
+        f"\n{body}\n",
+        encoding="utf-8",
+    )
+    return EntryRecord(
+        title=title,
+        url=f"https://example.com/{title.lower().replace(' ', '-')}",
+        file_path=str(path),
+        source_type="article",
+        created_at=_now(),
+        updated_at=_now(),
+    )
+
+
+def test_cli_summary_carries_unknown_keys_as_written(tmp_path: Path) -> None:
+    from analecta.cli import run
+
+    vault = VaultManager(tmp_path / "vault")
+    vault.ensure_dirs()
+    index = VaultIndex(tmp_path / "vault" / "analecta.db")
+    try:
+        entry = _page_with_unknown_keys(
+            vault, "Unknown Keys Target", "Cuerpo a resumir."
+        )
+        entry.id = index.add_entry(entry)
+        assert entry.id is not None
+        eid = entry.id
+    finally:
+        index.close()
+
+    code = run(
+        ["summary", str(eid), "--text", "Resumen CLI.", "--by", "bot/x"],
+        vault_path=tmp_path / "vault",
+    )
+    assert code == 0
+
+    text = Path(entry.file_path).read_text(encoding="utf-8")
+    fm = text.split("---\n", 2)[1]
+    data = yaml.safe_load(fm)
+    assert data["summary"] == "Resumen CLI."
+    assert data["summary_basis"] == body_sha16(text)
+    # Unknown keys carried through as-is, never re-serialized.
+    assert '\npin: "0.3"\n' in fm
+    assert '\nflag: "yes"\n' in fm
+    assert "\npoint: {x: 1, y: 2}\n" in fm
+    assert text.endswith("\n---\n\nCuerpo a resumir.\n")
+
+
+def test_api_patch_summary_carries_unknown_keys_as_written(
+    client: tuple[TestClient, VaultIndex, VaultManager],
+) -> None:
+    c, index, vault = client
+    entry = _page_with_unknown_keys(vault, "Patched Unknown Keys", "Cuerpo original.")
+    entry.id = index.add_entry(entry)
+    assert entry.id is not None
+    path = Path(entry.file_path)
+
+    r = c.patch(f"/api/v1/entries/{entry.id}", json={"summary": "Resumen corto."})
+    assert r.status_code == 200
+
+    text = path.read_text(encoding="utf-8")
+    fm = text.split("---\n", 2)[1]
+    data = yaml.safe_load(fm)
+    assert data["summary"] == "Resumen corto."
+    assert data["summary_basis"] == body_sha16(text)
+    assert '\npin: "0.3"\n' in fm
+    assert '\nflag: "yes"\n' in fm
+    assert "\npoint: {x: 1, y: 2}\n" in fm
+    assert text.endswith("\n---\n\nCuerpo original.\n")

@@ -89,6 +89,10 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Fixed
 
+- Frontmatter rewrites now preserve unknown keys exactly as written (stored quoting and
+  flow style) while normalizing duplicate keys and custom YAML tags; the generated vault
+  `AGENTS.md` states the implemented OKF v0.3 target and documents the private
+  wikilink/hashtag extension, and is only rewritten when its content changes.
 - A deprecated synthesis whose page frontmatter became unreadable or unparseable outside
   the app could be implicitly un-deprecated: the flag re-derivation cleared the deprecated
   flag on the next launch, and `synthesize --update` then rebuilt the page without the
