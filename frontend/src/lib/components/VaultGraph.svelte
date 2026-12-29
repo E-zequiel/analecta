@@ -3,7 +3,7 @@
 	import { untrack } from 'svelte';
 	import { get } from 'svelte/store';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
-	import Sigma from 'sigma';
+	import Sigma, { DEFAULT_STYLES } from 'sigma';
 	import { UndirectedGraph } from 'graphology';
 	import forceAtlas2 from 'graphology-layout-forceatlas2';
 	import { BowArrow, Focus, Maximize2, Pause, Play, Waypoints, X } from '@lucide/svelte';
@@ -84,6 +84,15 @@
 	let searchInputEl = $state<HTMLInputElement | undefined>(undefined);
 	let matchedNodeKeys = $state<SvelteSet<string> | null>(null);
 	let selectedNodeKey = $state<string | null>(null);
+	// Non-reactive search/selection state read by the construction-time nodeReducer.
+	// Sigma 4 keeps nodeReducer construction-only (no setSetting('nodeReducer')): the
+	// search effect mutates this and calls sigma.refresh().
+	let nodeHighlight: {
+		keys: Set<string> | null;
+		selected: string | null;
+		highlightColor: string;
+		dimColor: string;
+	} = { keys: null, selected: null, highlightColor: '', dimColor: '' };
 	// Reflects whether the live forceAtlas2 simulation is *currently* ticking — distinct from
 	// graphAnimationEnabled (the persisted Settings preference, which only gates whether it
 	// auto-starts on load/drag). Drives the header button's icon; not persisted itself.
@@ -389,16 +398,39 @@
 		runLayout(graph);
 
 		const sigma = new Sigma<VaultNodeAttrs>(graph, el, {
-			allowInvalidContainer: true,
-			defaultNodeColor: colors.fallback,
-			defaultEdgeColor: colors.edge,
-			renderLabels: true,
-			defaultDrawNodeHover: () => {},
-			labelColor: { color: colors.label },
-			labelSize: resolveLabelSize(),
-			labelWeight: 'normal',
-			minCameraRatio: 0.02,
-			maxCameraRatio: 10,
+			styles: {
+				nodes: {
+					...DEFAULT_STYLES.nodes,
+					size: { attribute: 'size' },
+					color: { attribute: 'color', defaultValue: colors.fallback },
+					labelColor: colors.label,
+					labelSize: resolveLabelSize(),
+					labelVisibility: 'auto',
+					backdropVisibility: 'hidden',
+				},
+				edges: {
+					...DEFAULT_STYLES.edges,
+					color: { attribute: 'color', defaultValue: colors.edge },
+				},
+			},
+			settings: {
+				allowInvalidContainer: true,
+				renderLabels: true,
+				minCameraRatio: 0.02,
+				maxCameraRatio: 10,
+			},
+			nodeReducer: (nodeKey, nodeData) => {
+				const { x, y, color, size, label } = nodeData;
+				const { keys, selected, highlightColor, dimColor } = nodeHighlight;
+				if (keys) {
+					if (keys.has(nodeKey))
+						return { x, y, color: highlightColor, size: Math.max(size * 1.3, 12), label };
+					return { x, y, color: dimColor, size: Math.min(size * 0.5, 4), label: '' };
+				}
+				if (selected && nodeKey === selected)
+					return { x, y, color: highlightColor, size: Math.max(size * 1.3, 12) };
+				return { x, y, color, size, label };
+			},
 		});
 
 		// Live simulation — gentle FA2 ticks on the main thread, triggered by interaction.
@@ -615,7 +647,7 @@
 
 			if (!q && !selected) {
 				matchedNodeKeys = null;
-				sigma.setSetting('nodeReducer', null);
+				nodeHighlight = { keys: null, selected: null, highlightColor: '', dimColor: '' };
 				sigma.refresh();
 				return;
 			}
@@ -637,17 +669,12 @@
 				matchedNodeKeys = keys.size > 0 ? keys : null;
 
 				if (keys.size === 0) {
-					sigma.setSetting('nodeReducer', null);
+					nodeHighlight = { keys: null, selected: null, highlightColor, dimColor };
 					sigma.refresh();
 					return;
 				}
 
-				sigma.setSetting('nodeReducer', (nodeKey: string, nodeData: VaultNodeAttrs) => {
-					const { x, y, size, label } = nodeData;
-					if (keys.has(nodeKey))
-						return { x, y, color: highlightColor, size: Math.max(size * 1.3, 12), label };
-					return { x, y, color: dimColor, size: Math.min(size * 0.5, 4), label: '' };
-				});
+				nodeHighlight = { keys, selected: null, highlightColor, dimColor };
 				sigma.refresh();
 
 				if (firstKey && keys.size <= 5) {
@@ -660,12 +687,7 @@
 				}
 			} else if (selected) {
 				matchedNodeKeys = null;
-				sigma.setSetting('nodeReducer', (nodeKey: string, nodeData: VaultNodeAttrs) => {
-					const { x, y, color, size, label } = nodeData;
-					if (nodeKey === selected)
-						return { x, y, color: highlightColor, size: Math.max(size * 1.3, 12) };
-					return { x, y, color, size, label };
-				});
+				nodeHighlight = { keys: null, selected, highlightColor, dimColor };
 				sigma.refresh();
 			}
 		});
@@ -752,7 +774,7 @@
 			</button>
 			<button
 				class="graph-toggle"
-				onclick={() => sigmaInstance?.getCamera().animatedReset()}
+				onclick={() => sigmaInstance?.getCamera().reset()}
 				{@attach fromAction(tooltip, () => 'Fit to viewport')}
 				aria-label="Fit to viewport"
 			>
