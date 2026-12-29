@@ -10,9 +10,12 @@ import re
 from pathlib import Path
 from typing import Any
 
-import yaml
-
-from analecta.markdown.frontmatter import generator_actor
+from analecta.markdown.frontmatter import (
+    FrontmatterSyntaxError,
+    generator_actor,
+    merge_frontmatter,
+    parse_frontmatter_raw_lenient,
+)
 
 _FM_BLOCK = re.compile(r"^(---\n)([\s\S]*?)(\n---\n)", re.MULTILINE)
 _STATUS_KEY = re.compile(r"^status:(.*)$", re.MULTILINE)
@@ -66,6 +69,16 @@ def backfill_okf_frontmatter(vault_path: Path) -> int:
     never touched, and pages already carrying ``type`` are skipped, so the
     pass is idempotent and cheap on every startup.
 
+    The rewrite merges per S23: the keys the pass emits (``type``,
+    ``generated``, ``sources``) are emitted as canonical YAML 1.2 while
+    every value it did not change is carried through as-is — the stored
+    scalar quoting and flow style of unknown keys survive verbatim, the
+    body is byte-identical, and detectable OKF §4 violations in foreign
+    content are normalized (duplicate keys collapse to the last
+    occurrence, local custom YAML tags are dropped). Pages whose
+    frontmatter cannot be parsed syntactically are skipped, so the pass
+    stays a no-op on unparseable pages.
+
     Args:
         vault_path: Root directory of the local vault.
 
@@ -85,21 +98,24 @@ def backfill_okf_frontmatter(vault_path: Path) -> int:
         if not m:
             continue
         try:
-            loaded = yaml.safe_load(m.group(2))
-        except yaml.YAMLError:
+            loaded = parse_frontmatter_raw_lenient(m.group(2))
+        except FrontmatterSyntaxError:
             continue
-        if not isinstance(loaded, dict) or "type" in loaded:
+        if loaded is None or "type" in loaded:
             continue
-        data: dict[str, Any] = {"type": "reference", **loaded}
-        created_at = data.get("created_at")
+        updates: dict[str, Any] = {"type": "reference"}
+        created_at = loaded.get("created_at")
         if isinstance(created_at, str) and created_at:
-            data["generated"] = {"by": generator_actor(), "at": created_at}
-        sources = _backfill_source_entry(data)
+            updates["generated"] = {"by": generator_actor(), "at": created_at}
+        sources = _backfill_source_entry(loaded)
         if sources is not None:
-            data["sources"] = sources
-        body = yaml.dump(data, allow_unicode=True, sort_keys=False)
+            updates["sources"] = sources
+        try:
+            new_fm = merge_frontmatter(m.group(2), updates=updates)
+        except FrontmatterSyntaxError:  # pragma: no cover — already parsed
+            continue
         page.write_text(
-            f"{m.group(1)}{body}{m.group(3)}{text[m.end() :]}", encoding="utf-8"
+            f"{m.group(1)}{new_fm}{m.group(3)}{text[m.end() :]}", encoding="utf-8"
         )
         changed += 1
     return changed

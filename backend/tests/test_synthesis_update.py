@@ -1865,3 +1865,191 @@ def test_revive_not_deprecated_synthesis_is_rejected_and_leaves_vault_unchanged(
     assert "deprecated" in captured.err
     assert captured.out == ""
     _assert_vault_unchanged(vault_dir, before)
+
+
+# ---------------------------------------------------------------------------
+# S23 (T0): synthesis page rewrites merge — canonical YAML for the keys the
+# write emits, unknown keys carried through as-is.
+# ---------------------------------------------------------------------------
+
+
+def _append_raw_frontmatter_lines(page: Path, lines: list[str]) -> None:
+    """Splice raw YAML lines at the end of a page's frontmatter block.
+
+    Unlike ``_edit_frontmatter`` this never re-serializes the block, so the
+    stored formatting of every existing key survives verbatim — the exact
+    state S23's as-is carry must reproduce after a rewrite.
+    """
+    text = page.read_text(encoding="utf-8")
+    end = text.index("\n---\n")
+    page.write_text(text[:end] + "\n" + "\n".join(lines) + text[end:], encoding="utf-8")
+
+
+def _unknown_key_lines() -> list[str]:
+    # Formatting whose canonical re-serialization would differ from the
+    # stored text (double-quoted numeric/boolean-looking scalars and a
+    # flow-style mapping).
+    return ['pin: "0.3"', 'flag: "yes"', "point: {x: 1, y: 2}"]
+
+
+def test_update_carries_unknown_frontmatter_keys_as_written(
+    vault_dir: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    index = _open_index(vault_dir)
+    try:
+        capture = _capture(vault_dir, index, "Captura preservada", "Cuerpo íntegro.")
+    finally:
+        index.close()
+    assert capture.id is not None
+    _synthesize_via_cli(vault_dir, "Síntesis preservada", "Cuerpo.", [capture.id])
+    _drain(capsys)
+    synth = _sole_synthesis(vault_dir)
+    page = Path(synth.file_path)
+    _append_raw_frontmatter_lines(page, _unknown_key_lines())
+
+    code = run(
+        [
+            "synthesize",
+            "--update",
+            str(synth.id),
+            "--body",
+            "Cuerpo nuevo de la síntesis.",
+            "--source",
+            str(capture.id),
+            "--by",
+            "bot/y",
+        ],
+        vault_path=vault_dir,
+    )
+    captured = capsys.readouterr()
+
+    assert code == 0, captured
+    fm = page.read_text(encoding="utf-8").split("---\n", 2)[1]
+    data = yaml.safe_load(fm)
+    # The rewrite happened (citation set refreshed).
+    assert data["sources"][0]["resource"] == _resource_of(capture)
+    # Unknown keys carried through as-is, never re-serialized.
+    assert '\npin: "0.3"\n' in fm
+    assert '\nflag: "yes"\n' in fm
+    assert "\npoint: {x: 1, y: 2}\n" in fm
+
+
+def test_update_carries_unknown_key_with_custom_yaml_tag(
+    vault_dir: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """S23: a page whose frontmatter carries a custom YAML tag still
+    updates — the merge drops the tag (§4 normalization) instead of
+    treating the frontmatter as unparseable, so the unknown key survives
+    the rewrite."""
+    index = _open_index(vault_dir)
+    try:
+        capture = _capture(vault_dir, index, "Captura etiquetada", "Cuerpo íntegro.")
+    finally:
+        index.close()
+    assert capture.id is not None
+    _synthesize_via_cli(vault_dir, "Síntesis etiquetada", "Cuerpo.", [capture.id])
+    _drain(capsys)
+    synth = _sole_synthesis(vault_dir)
+    page = Path(synth.file_path)
+    _append_raw_frontmatter_lines(page, ["extras: !weird hello"])
+
+    code = run(
+        [
+            "synthesize",
+            "--update",
+            str(synth.id),
+            "--body",
+            "Cuerpo nuevo.",
+            "--source",
+            str(capture.id),
+            "--by",
+            "bot/y",
+        ],
+        vault_path=vault_dir,
+    )
+    captured = capsys.readouterr()
+
+    assert code == 0, captured
+    fm = page.read_text(encoding="utf-8").split("---\n", 2)[1]
+    assert "!weird" not in fm
+    assert "extras" in yaml.safe_load(fm)
+
+
+def test_revive_carries_unknown_frontmatter_keys_as_written(
+    vault_dir: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """S23: ``--revive`` removes only the ``status`` key; unknown
+    frontmatter keys are carried through as-is, never re-serialized."""
+    index = _open_index(vault_dir)
+    try:
+        capture = _capture(vault_dir, index, "Captura revivida dos", "Cuerpo íntegro.")
+    finally:
+        index.close()
+    assert capture.id is not None
+    _synthesize_via_cli(vault_dir, "Síntesis revivida dos", "Cuerpo.", [capture.id])
+    _drain(capsys)
+    synth = _sole_synthesis(vault_dir)
+    page = Path(synth.file_path)
+    _deprecate_capture(vault_dir, capture)
+    assert _frontmatter(page)["status"] == "deprecated"
+    # Inject the unknown keys AFTER deprecation, so their raw formatting is
+    # intact right up to the rewrite under test.
+    _append_raw_frontmatter_lines(page, ['pin: "0.3"'])
+    pre_body = _post_frontmatter_body_bytes(page)
+
+    code = run(["synthesize", "--revive", str(synth.id)], vault_path=vault_dir)
+    captured = capsys.readouterr()
+
+    assert code == 0, captured
+    fm = page.read_text(encoding="utf-8").split("---\n", 2)[1]
+    data = yaml.safe_load(fm)
+    assert "status" not in data
+    assert '\npin: "0.3"\n' in fm
+    # The body is untouched.
+    assert _post_frontmatter_body_bytes(page) == pre_body
+
+
+def test_revive_removes_status_when_comment_carries_unbalanced_brace(
+    vault_dir: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """S23 follow-up: a frontmatter comment carrying an unbalanced ``{``
+    (``note: kept  # plan {later``) before a later ``status: deprecated``
+    key must not stop ``--revive`` from removing ``status`` — the rewrite
+    drops the key exactly once and emits no duplicate keys. Broken
+    entry-splitting treats the brace as opening a flow collection, so the
+    ``status`` line is swallowed into the preceding key's segment and
+    carried through verbatim."""
+    index = _open_index(vault_dir)
+    try:
+        capture = _capture(vault_dir, index, "Captura revivida tres", "Cuerpo íntegro.")
+    finally:
+        index.close()
+    assert capture.id is not None
+    _synthesize_via_cli(vault_dir, "Síntesis revivida tres", "Cuerpo.", [capture.id])
+    _drain(capsys)
+    synth = _sole_synthesis(vault_dir)
+    page = Path(synth.file_path)
+    # Inject the unbalanced-brace comment BEFORE deprecation, so the real
+    # deprecation merge appends ``status: deprecated`` after it — the exact
+    # ordering (brace comment first, then a later status key) that defeats
+    # the line splitter.
+    _append_raw_frontmatter_lines(page, ["note: kept  # plan {later"])
+    _deprecate_capture(vault_dir, capture)
+    pre_fm = _frontmatter(page)
+    pre_body = _post_frontmatter_body_bytes(page)
+    assert pre_fm["status"] == "deprecated"
+    assert _flag(vault_dir, synth.id) is True
+
+    code = run(["synthesize", "--revive", str(synth.id)], vault_path=vault_dir)
+    captured = capsys.readouterr()
+
+    assert code == 0, captured
+    fm = page.read_text(encoding="utf-8").split("---\n", 2)[1]
+    # The status key is gone: removed exactly once, never duplicated.
+    assert "status:" not in fm
+    data = _frontmatter(page)
+    assert "status" not in data
+    # Every other key is preserved; the body is untouched.
+    assert data == {k: v for k, v in pre_fm.items() if k != "status"}
+    assert _post_frontmatter_body_bytes(page) == pre_body
+    assert synth.title in captured.out

@@ -860,3 +860,61 @@ async def test_deprecated_stale_combined_state_stable_no_traceback(
     )
     assert item["deprecated"] is True
     assert item["stale"] is True
+
+
+# ---------------------------------------------------------------------------
+# S23 (T0): the deprecation rewrite merges — canonical YAML for the key it
+# writes (``status: deprecated``), unknown keys carried through as-is.
+# ---------------------------------------------------------------------------
+
+
+def _append_raw_frontmatter_lines(page: Path, lines: list[str]) -> None:
+    """Splice raw YAML lines at the end of a page's frontmatter block.
+
+    Unlike ``_edit_frontmatter`` this never re-serializes the block, so the
+    stored formatting of every existing key survives verbatim — the exact
+    state S23's as-is carry must reproduce after the deprecation rewrite.
+    """
+    text = page.read_text(encoding="utf-8")
+    end = text.index("\n---\n")
+    page.write_text(text[:end] + "\n" + "\n".join(lines) + text[end:], encoding="utf-8")
+
+
+@pytest.mark.asyncio
+async def test_deprecation_carries_unknown_frontmatter_keys_as_written(
+    index: VaultIndex,
+    tmp_vault: Path,
+    client: httpx2.AsyncClient,
+) -> None:
+    """S23: adding ``status: deprecated`` carries unknown frontmatter keys
+    through as-is — their stored scalar quoting and flow style survive
+    verbatim, never re-serialized."""
+    capture = _capture(index, tmp_vault, "Captura citada dos", "Cuerpo íntegro.")
+    assert capture.id is not None
+    _synthesize_via_cli(tmp_vault, "Síntesis citada dos", "Cuerpo.", [capture.id])
+    synth = _synthesis_by_title(index, "Síntesis citada dos")
+    assert synth.id is not None
+    page = Path(synth.file_path)
+    _append_raw_frontmatter_lines(
+        page,
+        # Formatting whose canonical re-serialization would differ from the
+        # stored text (double-quoted numeric/boolean-looking scalars and a
+        # flow-style mapping).
+        ['pin: "0.3"', 'flag: "yes"', "point: {x: 1, y: 2}"],
+    )
+    pre_body = _post_frontmatter_body_bytes(page)
+
+    response = await client.delete(f"/api/v1/entries/{capture.id}")
+    assert response.status_code == 204
+
+    page_text = await asyncio.to_thread(page.read_text, encoding="utf-8")
+    fm = page_text.split("---\n", 2)[1]
+    data = yaml.safe_load(fm)
+    # The deprecation key was written.
+    assert data["status"] == "deprecated"
+    # Unknown keys carried through as-is, never re-serialized.
+    assert '\npin: "0.3"\n' in fm
+    assert '\nflag: "yes"\n' in fm
+    assert "\npoint: {x: 1, y: 2}\n" in fm
+    # The body is untouched.
+    assert _post_frontmatter_body_bytes(page) == pre_body

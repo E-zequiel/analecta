@@ -22,12 +22,10 @@ import urllib.request
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-import yaml
-
 from analecta.config import load_config
 from analecta.extraction import extract
 from analecta.manifest import write_vault_manifest
-from analecta.markdown.frontmatter import parse_frontmatter
+from analecta.markdown.frontmatter import parse_frontmatter_lenient
 
 if TYPE_CHECKING:
     from analecta.storage.index import EntryRecord
@@ -179,14 +177,18 @@ def _synthesis_frontmatter_data(record: Any) -> dict[str, object] | None:
     """Parse a page's frontmatter dict, ``None`` if unreadable or not one.
 
     The file read stays local; the frontmatter parse itself is the shared
-    public parser :func:`analecta.markdown.frontmatter.parse_frontmatter`.
+    public lenient parser
+    :func:`analecta.markdown.frontmatter.parse_frontmatter_lenient` —
+    local custom YAML tags are tolerated (normalized on the next
+    rewrite, S23), while genuine syntax errors still yield ``None`` so
+    the unparseable-frontmatter rejection paths keep their semantics.
     Callers decide whether the parsed shape qualifies.
     """
     try:
         text = Path(record.file_path).read_text(encoding="utf-8")
     except OSError, UnicodeDecodeError:
         return None
-    return parse_frontmatter(text)
+    return parse_frontmatter_lenient(text)
 
 
 def _stale_synthesis_paths(records: list[Any]) -> set[str]:
@@ -241,7 +243,12 @@ def _deprecated_synthesis_paths(index: Any) -> set[str]:
             text = Path(r.file_path).read_text(encoding="utf-8")
         except OSError, UnicodeDecodeError:
             continue
-        data = parse_frontmatter(text)
+        # No DB is reachable (attached mode): classify from the page
+        # itself with the shared lenient parser, like
+        # :func:`_synthesis_frontmatter_data`, so a tag-carrying page is
+        # deprecated-classified the same way the SQL-derived column
+        # would classify it (S23 tolerance).
+        data = parse_frontmatter_lenient(text)
         if data is not None and data.get("status") == "deprecated":
             deprecated.add(_page_path(r.file_path))
     return deprecated
@@ -442,28 +449,29 @@ def _run_synthesis_update(
     return 0
 
 
-def _revive_synthesis_page(record: EntryRecord, data: dict[str, object]) -> None:
+def _revive_synthesis_page(record: EntryRecord) -> None:
     """Rewrite a synthesis page without its ``status: deprecated`` key.
 
-    The already-parsed frontmatter dict is the rewrite base minus the
-    ``status`` key, so the canonical synthesis frontmatter shape is
-    restored (the key is removed, never rewritten to ``status: stable``)
-    and every other key survives; the body is preserved byte-for-byte.
-    Published atomically: the new markdown is written to a sibling temp
-    file and published with a single ``os.replace`` — bound through the
-    ``os`` module attribute, never ``from os import replace`` — so a
-    reader never observes a half-written page.
+    The rewrite merges per S23: only the ``status`` key is removed (the
+    key is dropped, never rewritten to ``status: stable``) and every
+    other frontmatter value is carried through as-is — the stored
+    scalar quoting and flow style of unknown keys survive verbatim —
+    while detectable OKF §4 violations in the carried content are
+    normalized; the body is preserved byte-for-byte. Published
+    atomically: the new markdown is written to a sibling temp file and
+    published with a single ``os.replace`` — bound through the ``os``
+    module attribute, never ``from os import replace`` — so a reader
+    never observes a half-written page.
 
     Args:
-        record: The synthesis row whose page is revived.
-        data: The page's frontmatter dict as parsed by
-            ``_page_frontmatter`` (guaranteed readable and a mapping by
-            the caller's deprecation check).
+        record: The synthesis row whose page is revived (its frontmatter
+            is guaranteed readable and deprecated by the caller's
+            check).
 
     Raises:
         OSError: If the temp-file write or the atomic rename fails.
     """
-    from analecta.markdown.frontmatter import FM_BLOCK
+    from analecta.markdown.frontmatter import FM_BLOCK, merge_frontmatter
     from analecta.storage.page_io import publish_page_atomic
 
     page_path = Path(record.file_path)
@@ -471,9 +479,8 @@ def _revive_synthesis_page(record: EntryRecord, data: dict[str, object]) -> None
     m = FM_BLOCK.match(text)
     if m is None:  # pragma: no cover — the caller already parsed it
         raise RuntimeError(f"Synthesis page {page_path} lost its frontmatter")
-    data.pop("status", None)
-    frontmatter = f"---\n{yaml.dump(data, allow_unicode=True, sort_keys=False)}---\n"
-    markdown = f"{frontmatter}{text[m.end() :]}"
+    new_fm = merge_frontmatter(m.group(2), removals=("status",))
+    markdown = f"---\n{new_fm}---\n{text[m.end() :]}"
     # Publish the complete new page through a sibling temp file + atomic
     # rename; a crash mid-write never leaves a truncated page behind.
     publish_page_atomic(page_path, markdown)
@@ -530,7 +537,7 @@ def _run_synthesis_revive(vp: Path, *, revive_ref: str) -> int:
                     file=sys.stderr,
                 )
                 return 1
-            _revive_synthesis_page(record, data)
+            _revive_synthesis_page(record)
             index.set_deprecated(record.id, False)
             write_vault_manifest(vp)
         finally:

@@ -17,7 +17,14 @@ from typing import TYPE_CHECKING
 
 import yaml
 
-from analecta.markdown.frontmatter import FM_BLOCK, body_sha16, parse_frontmatter
+from analecta.markdown.frontmatter import (
+    FM_BLOCK,
+    FrontmatterSyntaxError,
+    body_sha16,
+    merge_frontmatter,
+    parse_frontmatter,
+    parse_frontmatter_raw_lenient,
+)
 from analecta.storage.index import EntryRecord
 from analecta.storage.page_io import publish_page_atomic
 from analecta.storage.vault import VaultManager
@@ -143,9 +150,10 @@ def update_synthesis_entry(
     keys (``title``/``url``/``source_type``/``created_at``/``tags``/
     ``read_state``/``generated``/``sources[]``/``sources_basis``) are
     normalized from the DB row and new values (a hand-edited
-    non-``synthesis`` ``type`` survives via ``setdefault``), so any
-    extra keys the page carried (e.g. ``status``, custom keys) survive
-    the rewrite.
+    non-``synthesis`` ``type`` is carried through), so any extra keys
+    the page carried (e.g. ``status``, custom keys) survive the
+    rewrite — per S23, as-is with their stored formatting, while the
+    keys the update emits are written canonically.
 
     Args:
         index: Vault index singleton (single writer).
@@ -161,33 +169,47 @@ def update_synthesis_entry(
     # Any parseable frontmatter dict is preserved as the rewrite base,
     # even with a hand-edited ``type`` — the DB row already proved the
     # entry is a synthesis. Only unparseable frontmatter rebuilds from
-    # DB defaults.
-    existing = _page_frontmatter(record)
-    data: dict[str, object] = dict(existing) if existing is not None else {}
-    data.setdefault("type", "synthesis")
-    data["title"] = record.title
-    data["url"] = record.url
-    data["source_type"] = "synthesis"
-    if not isinstance(data.get("created_at"), str):
-        data["created_at"] = record.created_at
-    data.setdefault("tags", [])
-    data.setdefault("read_state", record.read_state)
-    generated = data.get("generated")
-    if not isinstance(generated, dict):
-        generated = {}
-        data["generated"] = generated
+    # DB defaults. The rewrite merges per S23: the keys the update
+    # emits are written canonically while values it does not change are
+    # carried through as-is, and detectable OKF §4 violations in the
+    # carried content are normalized (duplicate keys collapse to the
+    # last occurrence, local custom YAML tags are dropped).
+    try:
+        raw_fm = _read_raw_frontmatter(record)
+        existing = parse_frontmatter_raw_lenient(raw_fm) if raw_fm is not None else None
+    except FrontmatterSyntaxError:
+        raw_fm = None
+        existing = None
+    base: dict[str, object] = existing if existing is not None else {}
+    updates: dict[str, object] = {}
+    if "type" not in base:
+        updates["type"] = "synthesis"
+    updates["title"] = record.title
+    updates["url"] = record.url
+    updates["source_type"] = "synthesis"
+    if not isinstance(base.get("created_at"), str):
+        updates["created_at"] = record.created_at
+    if "tags" not in base:
+        updates["tags"] = []
+    if "read_state" not in base:
+        updates["read_state"] = record.read_state
+    generated = base.get("generated")
+    generated = dict(generated) if isinstance(generated, dict) else {}
     generated["at"] = now
     if generated_by is not None:
         generated["by"] = generated_by
     elif "by" not in generated:
         generated["by"] = ""
-    data["sources"], data["sources_basis"] = _sources_frontmatter(source_entries)
+    updates["generated"] = generated
+    updates["sources"], updates["sources_basis"] = _sources_frontmatter(source_entries)
     # The recorded summary never survives a body rewrite — drop the
     # frontmatter keys and null the mirrored DB columns.
-    data.pop("summary", None)
-    data.pop("summary_basis", None)
-    frontmatter = f"---\n{yaml.dump(data, allow_unicode=True, sort_keys=False)}---\n"
-    markdown = f"{frontmatter}\n{body}\n"
+    new_fm = merge_frontmatter(
+        raw_fm if raw_fm is not None else "",
+        updates=updates,
+        removals=("summary", "summary_basis"),
+    )
+    markdown = f"---\n{new_fm}---\n\n{body}\n"
     # Publish the complete new page through a sibling temp file + atomic
     # rename; a crash mid-write never leaves a truncated page behind.
     publish_page_atomic(page_path, markdown)
@@ -231,6 +253,21 @@ def _capture_basis(entry: EntryRecord) -> str:
     except OSError, UnicodeDecodeError:
         return MISSING_BASIS
     return body_sha16(text)
+
+
+def _read_raw_frontmatter(record: EntryRecord) -> str | None:
+    """Return a page's raw frontmatter YAML text, ``None`` if unreadable.
+
+    ``None`` covers an unreadable file and a page without a frontmatter
+    block; a block that exists but cannot be parsed syntactically is
+    returned as-is and left for the lenient parser to reject.
+    """
+    try:
+        text = Path(record.file_path).read_text(encoding="utf-8")
+    except OSError, UnicodeDecodeError:
+        return None
+    m = FM_BLOCK.match(text)
+    return m.group(2) if m else None
 
 
 def _page_frontmatter(record: EntryRecord) -> dict[str, object] | None:
@@ -503,20 +540,25 @@ def deprecate_syntheses_for_entry(index: VaultIndex, entry: EntryRecord) -> None
 def _deprecate_synthesis_page(record: EntryRecord) -> None:
     """Rewrite a synthesis page with ``status: deprecated`` frontmatter.
 
-    The parsed frontmatter dict is the rewrite base, so every other key
-    survives; the body is preserved byte-for-byte. Published atomically:
-    the new markdown is written to a sibling temp file and published with
-    a single ``os.replace`` — bound through the ``os`` module attribute,
-    never ``from os import replace`` — so a reader never observes a
-    half-written page and the injection seam used by the crash-window
-    tests holds.
+    The rewrite merges per S23: ``status: deprecated`` is emitted as
+    canonical YAML while every other frontmatter value is carried
+    through as-is (stored quoting and flow style survive verbatim),
+    detectable OKF §4 violations in the carried content are normalized
+    (duplicate keys collapse to the last occurrence, local custom YAML
+    tags are dropped), and the body is preserved byte-for-byte.
+    Published atomically: the new markdown is written to a sibling temp
+    file and published with a single ``os.replace`` — bound through the
+    ``os`` module attribute, never ``from os import replace`` — so a
+    reader never observes a half-written page and the injection seam
+    used by the crash-window tests holds.
 
     Args:
         record: The synthesis row whose page is deprecated.
 
     Raises:
-        SynthesisDeprecationError: If the page cannot be read or its
-            frontmatter cannot be parsed as a dict.
+        SynthesisDeprecationError: If the page cannot be read, its
+            frontmatter cannot be parsed syntactically, or it is not a
+            mapping.
         OSError: If the temp-file write or the atomic rename fails.
     """
     page_path = Path(record.file_path)
@@ -533,19 +575,23 @@ def _deprecate_synthesis_page(record: EntryRecord) -> None:
             "cannot add 'status: deprecated' preserving the other keys"
         )
     try:
-        data: object = yaml.safe_load(m.group(2))
-    except yaml.YAMLError as exc:
+        parsed = parse_frontmatter_raw_lenient(m.group(2))
+    except FrontmatterSyntaxError as exc:
         raise SynthesisDeprecationError(
             f"Cannot parse frontmatter of synthesis page {page_path}: {exc}"
         ) from exc
-    if not isinstance(data, dict):
+    if parsed is None:
         raise SynthesisDeprecationError(
             f"Frontmatter of synthesis page {page_path} is not a mapping; "
             "cannot add 'status: deprecated' preserving the other keys"
         )
-    data["status"] = "deprecated"
-    frontmatter = f"---\n{yaml.dump(data, allow_unicode=True, sort_keys=False)}---\n"
-    markdown = f"{frontmatter}{text[m.end() :]}"
+    try:
+        new_fm = merge_frontmatter(m.group(2), updates={"status": "deprecated"})
+    except FrontmatterSyntaxError as exc:  # pragma: no cover — already parsed
+        raise SynthesisDeprecationError(
+            f"Cannot parse frontmatter of synthesis page {page_path}"
+        ) from exc
+    markdown = f"---\n{new_fm}---\n{text[m.end() :]}"
     # Publish the complete new page through a sibling temp file + atomic
     # rename; a crash mid-write never leaves a truncated page behind.
     publish_page_atomic(page_path, markdown)

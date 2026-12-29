@@ -190,6 +190,37 @@ def test_frontmatter_key_rename_rewrites_vault_files(tmp_path: Path) -> None:
     assert rename_frontmatter_status_keys(vault) == 0
 
 
+def test_status_key_rename_preserves_unknown_keys_verbatim(tmp_path: Path) -> None:
+    """S23 guard: the regex-based status→read_state rewrite changes only
+    the key name — unknown keys and their formatting pass through
+    byte-identical, body untouched."""
+    from analecta.maintenance import rename_frontmatter_status_keys
+
+    vault = tmp_path / "vault"
+    pages = vault / "pages"
+    pages.mkdir(parents=True)
+    page = pages / "2026-04-30-legacy.md"
+    original = (
+        "---\n"
+        "title: Legacy\n"
+        "url: https://example.com/legacy\n"
+        "source_type: article\n"
+        "created_at: '2026-04-30T00:00:00+00:00'\n"
+        "tags: []\n"
+        "status: read\n"
+        'pin: "0.3"\n'
+        "point: {x: 1, y: 2}\n"
+        "---\n"
+        "\nBody.\n"
+    )
+    page.write_text(original, encoding="utf-8")
+
+    assert rename_frontmatter_status_keys(vault) == 1
+
+    text = page.read_text(encoding="utf-8")
+    assert text == original.replace("status: read", "read_state: read", 1)
+
+
 # ---------------------------------------------------------------------------
 # API routes
 # ---------------------------------------------------------------------------
