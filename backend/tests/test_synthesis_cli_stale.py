@@ -711,7 +711,7 @@ def test_creation_missing_args_message_names_update_alternative(
 
 
 def test_stale_report_invalid_utf8_page_is_stale_no_traceback(
-    vault_dir: Path, capsys: pytest.CaptureFixture[str]
+    vault_dir: Path, capsys: pytest.CaptureFixture[str], standalone_only: None
 ) -> None:
     """S16 unreadable variant: a synthesis page holding bytes that are not
     valid UTF-8 (hand-edit/sync artifact) is reported stale — its own page
