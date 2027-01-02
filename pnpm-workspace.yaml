@@ -53,10 +53,10 @@ overrides:
   # Path traversal.
   tmp: '0.2.7'
   # DoS.
-  js-yaml: '4.3.2'
+  js-yaml: '4.3.3'
   # Request forging.
   form-data: '4.0.6'
-  # DoS (CVE-2026-140240 — no 7.x fix exists; 8.0.2 is the only patched line).
+  # Path traversal, parser differentials, and DoS.
   # Invariant: tar 8 is promise-only (no Node streams, no sync option, Node >=22).
   # Verified against the real consumers: app-builder-lib's awaited create() /
   # extract({file,...}) and node-gyp's extract({file,...}) pass; node-gyp's
@@ -64,7 +64,7 @@ overrides:
   # breaks on tar 8 — dormant for us: no native modules in deb/rpm/AppImage
   # builds. node-gyp 13.1.0 still declares tar ^7.5.7. Re-run the smoke on any
   # tar bump; revisit when node-gyp migrates off ^7.
-  tar: '8.0.2'
+  tar: '8.2.3'
   # URL parsing bypass.
   fast-uri: '3.1.9'
   # Invariant: split per major line — do NOT collapse to one version:
